@@ -18,7 +18,7 @@ const HistoryRow: React.FC<HistoryRowProps> = ({ row, onReprint }) => (
     <span className={styles.time} role="cell">
       {row.time}
     </span>
-    <span className={styles.order} role="cell">
+    <span className={styles.order} role="cell" title={row.title}>
       {row.title}
     </span>
     <span className={styles.kind} role="cell">
