@@ -1,7 +1,11 @@
-/* printer-v2.dc.html:238-251. The grid is shared with the header, which HistoryTable owns. */
+/* printer-v2.dc.html:238-251. The grid is shared with the header, which HistoryTable owns.
+   Pedido is fluid instead of the design's 76px: the mock fed it a sequence ("#4821") and the app
+   feeds it the queue's label ("O comprovante da mesa 7"), which wrapped to four lines in 76px.
+   Line 19 of the "Fidelidade ao desenho" table. Tipo keeps a floor of 118px so freeing the 76px
+   never squeezes "Conta da mesa", the longest value, onto a second line. */
 .grid {
   display: grid;
-  grid-template-columns: 52px 76px minmax(0, 1fr) minmax(0, 1.2fr) 52px 110px 40px;
+  grid-template-columns: 52px minmax(0, 1.5fr) minmax(118px, 1fr) minmax(0, 1.1fr) 52px 110px 40px;
   gap: 10px;
   padding: 10px 16px;
 }
@@ -18,8 +22,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* One line, like .printer: the row height is the design's, and the cell carries the whole label
+   in the title for the narrow window. */
 .order {
+  overflow: hidden;
   font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .kind {

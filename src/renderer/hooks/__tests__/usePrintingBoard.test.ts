@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BoardControlMovement } from 'renderer/types/boardControlMovement';
+import { BoardPrintRequest } from 'renderer/types/boardPrint';
 import { usePrintingBoard } from '../usePrintingBoard';
 
 const mocks = vi.hoisted(() => ({
@@ -13,12 +13,15 @@ vi.mock('renderer/services/api', () => ({ api: { get: mocks.get } }));
 vi.mock('renderer/providers/messaging', () => ({ useMessaging: () => ({ handleOpen: mocks.handleOpen }) }));
 vi.mock('../useBoardSocket', () => ({ useBoardSocket: () => ({ socket: mocks.socket }) }));
 
-const session = { id: 's-1', board_number: '7' } as BoardControlMovement;
+const session: BoardPrintRequest = { id: 's-1', board_number: '7' };
 
-async function emitPrintBoard(): Promise<void> {
+// O que a delivery-api emite de verdade hoje: { id, restaurant_uuid }, sem o número da mesa.
+const sessionWithoutNumber: BoardPrintRequest = { id: 's-1', restaurant_uuid: 'r-1' };
+
+async function emitPrintBoard(payload: BoardPrintRequest = session): Promise<void> {
   const call = mocks.socket.on.mock.calls.find(c => c[0] === 'print_board');
   await act(async () => {
-    call?.[1](session);
+    call?.[1](payload);
     await new Promise(resolve => setTimeout(resolve, 0));
   });
 }
@@ -55,6 +58,26 @@ describe('usePrintingBoard', () => {
     });
 
     expect(window.electron.enqueue).toHaveBeenCalledWith(expect.objectContaining({ kind: 'board-billing' }));
+  });
+
+  // A API não manda board_number (PrintBoardSessionUseCase/PrintBoardBillUseCase): o rótulo que
+  // o Histórico e a Fila mostram não pode sair como "mesa undefined".
+  it('rotula sem o número quando o evento não traz a mesa', async () => {
+    renderHook(() => usePrintingBoard());
+    await emitPrintBoard(sessionWithoutNumber);
+
+    const request = vi.mocked(window.electron.enqueue).mock.calls[0][0];
+    expect(request.label).toBe('o comprovante da mesa');
+    expect(request.label).not.toContain('undefined');
+  });
+
+  it('avisa sem o número da mesa quando o evento não a traz', async () => {
+    mocks.get.mockRejectedValue(new Error('503'));
+
+    renderHook(() => usePrintingBoard());
+    await emitPrintBoard(sessionWithoutNumber);
+
+    expect(mocks.handleOpen.mock.calls[0][0]).not.toContain('undefined');
   });
 
   it('avisa quando o comprovante da mesa não chega do servidor', async () => {
