@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { BoardControlMovement } from 'renderer/types/boardControlMovement';
+import { BoardPrintRequest } from 'renderer/types/boardPrint';
 import { api } from 'renderer/services/api';
 import { log } from 'renderer/services/log';
 import { useMessaging } from 'renderer/providers/messaging';
@@ -17,6 +17,17 @@ const KIND: Record<PrintingLayoutOptions, PrintJobKind> = {
 
 const QUEUE_REASON = 'não foi possível guardar o comprovante na fila de impressão';
 
+const BOARD_LABEL = 'o comprovante da mesa';
+
+// O evento não traz o número da mesa (ver BoardPrintRequest), e o rótulo é o que o operador lê no
+// Histórico, na Fila e no aviso de falha: sem número ele fica sem número, em vez de "mesa undefined".
+// O número entra sozinho no dia em que a API passar a emiti-lo, sem release deste app.
+function boardLabel(request: BoardPrintRequest): string {
+  const number = request.board_number == null ? '' : String(request.board_number).trim();
+
+  return number ? `${BOARD_LABEL} ${number}` : BOARD_LABEL;
+}
+
 export function usePrintingBoard(): void {
   const { socket } = useBoardSocket();
 
@@ -29,8 +40,8 @@ export function usePrintingBoard(): void {
     handleOpenRef.current = handleOpen;
   }, [handleOpen]);
 
-  const print = useCallback(async (session: BoardControlMovement, layout: PrintingLayoutOptions) => {
-    const label = `o comprovante da mesa ${session.board_number}`;
+  const print = useCallback(async (session: BoardPrintRequest, layout: PrintingLayoutOptions) => {
+    const label = boardLabel(session);
     let reason = SERVER_FETCH_REASON;
 
     try {
@@ -51,11 +62,11 @@ export function usePrintingBoard(): void {
   }, []);
 
   useEffect(() => {
-    socket?.on('print_board_billing', (session: BoardControlMovement) => {
+    socket?.on('print_board_billing', (session: BoardPrintRequest) => {
       print(session, 'billing-content');
     });
 
-    socket?.on('print_board', (session: BoardControlMovement) => {
+    socket?.on('print_board', (session: BoardPrintRequest) => {
       print(session, 'content');
     });
 
