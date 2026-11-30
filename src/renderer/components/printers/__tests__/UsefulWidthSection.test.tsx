@@ -223,7 +223,7 @@ describe('UsefulWidthSection', () => {
   it('prints the ordinary test page to check, without measuring', async () => {
     renderSection({ usefulWidthMm: 72 });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir teste' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Página de teste' }));
 
     await waitFor(() =>
       expect(window.electron.printTest).toHaveBeenCalledWith(expect.objectContaining({ purpose: 'check' }))
@@ -269,7 +269,7 @@ describe('UsefulWidthSection', () => {
       renderSection({ printer: missing });
 
       expect(screen.queryByRole('button', { name: 'Medir' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Imprimir teste' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Página de teste' })).not.toBeInTheDocument();
     });
   });
 
@@ -341,10 +341,10 @@ describe('UsefulWidthSection', () => {
     );
     renderSection({ usefulWidthMm: 72 });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir teste' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Página de teste' }));
 
     expect(screen.getByRole('button', { name: 'Medir' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Imprimir teste' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Página de teste' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Aumentar Largura útil' })).toBeEnabled();
     finish('enqueued');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Medir' })).toBeEnabled());

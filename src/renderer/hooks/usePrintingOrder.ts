@@ -5,7 +5,7 @@ import { useMessaging } from 'renderer/providers/messaging';
 import { log } from 'renderer/services/log';
 import { enqueueReceipts, ReceiptResponse } from 'renderer/services/printQueue';
 import { buildPrintFailureNotice, printFailureReason, SERVER_FETCH_REASON } from 'renderer/helpers/printFailure';
-import { fetchTestReceipt } from 'renderer/services/testReceipt';
+import { fetchTestReceipt, TEST_RECEIPT_LABEL } from 'renderer/services/testReceipt';
 import { findPrinterByDeviceName } from 'shared/printerMatch';
 import type { EnqueueSource, PrintJobKind } from 'shared/printQueue';
 import type { WindowsPrinter } from 'shared/windowsPrinter';
@@ -25,8 +25,6 @@ const KIND: Record<PrintingLayoutOptions, PrintJobKind> = {
 const MARKED_IN_API: PrintJobKind[] = Object.values(KIND);
 
 const QUEUE_REASON = 'não foi possível guardar o comprovante na fila de impressão';
-
-const TEST_RECEIPT_LABEL = 'o comprovante de teste';
 
 // O que o relay do delivery-socket-api publica na sala do restaurante (spec 109, RF-05). O
 // `restaurant_uuid` vem no corpo porque é ele que endereça a sala; aqui só o `printer_id` é usado, e a

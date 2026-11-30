@@ -171,7 +171,7 @@ const UsefulWidthSection: React.FC<UsefulWidthSectionProps> = ({
             Medir
           </Button>
           <Button size={34} variant="text" disabled={sending} onClick={() => void send('check')}>
-            Imprimir teste
+            Página de teste
           </Button>
         </div>
       )}

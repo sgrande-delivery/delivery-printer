@@ -47,11 +47,11 @@ O que há de novo em código é pequeno e concentrado:
 
 | # | Task | Issue | Arquivo | Depende de | Status |
 |---|------|-------|---------|------------|--------|
-| 01 | O cadastro traz a geometria, e o arquivo local vira cache do servidor | [#110](https://github.com/sgrande-delivery/delivery-printer/issues/110) | [110-printer-geometry-from-registration.md](./tasks/110-printer-geometry-from-registration.md) | — | pendente |
-| 02 | A sincronização do cache e o backfill de uma vez | [#111](https://github.com/sgrande-delivery/delivery-printer/issues/111) | [111-printer-geometry-sync-and-backfill.md](./tasks/111-printer-geometry-sync-and-backfill.md) | 01 | pendente |
-| 03 | A tela Impressoras grava a área imprimível no servidor | [#112](https://github.com/sgrande-delivery/delivery-printer/issues/112) | [112-printers-screen-saves-to-server.md](./tasks/112-printers-screen-saves-to-server.md) | 01, 02 | pendente |
-| 04 | Comprovante de teste do servidor: o evento `printTest`, a busca e a fila | [#113](https://github.com/sgrande-delivery/delivery-printer/issues/113) | [113-server-test-receipt-event-and-queue.md](./tasks/113-server-test-receipt-event-and-queue.md) | 01, 02 | pendente |
-| 05 | A tela de teste separa os três instrumentos | [#114](https://github.com/sgrande-delivery/delivery-printer/issues/114) | [114-test-screen-three-instruments.md](./tasks/114-test-screen-three-instruments.md) | 04 | pendente |
+| 01 | O cadastro traz a geometria, e o arquivo local vira cache do servidor | [#110](https://github.com/sgrande-delivery/delivery-printer/issues/110) | [110-printer-geometry-from-registration.md](./tasks/110-printer-geometry-from-registration.md) | — | executada |
+| 02 | A sincronização do cache e o backfill de uma vez | [#111](https://github.com/sgrande-delivery/delivery-printer/issues/111) | [111-printer-geometry-sync-and-backfill.md](./tasks/111-printer-geometry-sync-and-backfill.md) | 01 | executada |
+| 03 | A tela Impressoras grava a área imprimível no servidor | [#112](https://github.com/sgrande-delivery/delivery-printer/issues/112) | [112-printers-screen-saves-to-server.md](./tasks/112-printers-screen-saves-to-server.md) | 01, 02 | executada |
+| 04 | Comprovante de teste do servidor: o evento `printTest`, a busca e a fila | [#113](https://github.com/sgrande-delivery/delivery-printer/issues/113) | [113-server-test-receipt-event-and-queue.md](./tasks/113-server-test-receipt-event-and-queue.md) | 01, 02 | executada |
+| 05 | A tela de teste separa os três instrumentos | [#114](https://github.com/sgrande-delivery/delivery-printer/issues/114) | [114-test-screen-three-instruments.md](./tasks/114-test-screen-three-instruments.md) | 04 | executada |
 
 Status: `a especificar` → `pendente` → `executada` → `shipped`.
 

@@ -83,8 +83,8 @@ const PrinterItem: React.FC<PrinterItemProps> = ({ printer, devicesRead, usefulW
       </div>
       <IconButton
         size="small"
-        aria-label="Imprimir teste"
-        title={printer.resolvedDevice ? 'Imprimir teste' : noTestReason}
+        aria-label="Imprimir página de teste"
+        title={printer.resolvedDevice ? 'Imprimir página de teste' : noTestReason}
         disabled={testing || !printer.resolvedDevice}
         onClick={handleTestPrint}
       >

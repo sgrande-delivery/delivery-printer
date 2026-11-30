@@ -5,11 +5,13 @@ import TestPrint from '../TestPrint';
 import MessagingProvider from 'renderer/providers/messaging';
 import { usePrinters } from 'renderer/hooks/usePrinters';
 import { fetchPrinters } from 'renderer/services/printers';
+import { fetchTestReceipt } from 'renderer/services/testReceipt';
 import { expectNoUndefinedClasses } from 'renderer/__tests__/cssModules';
 import type { Printer } from 'renderer/types/printer';
 import { buildTestPrintPage } from '../../../../main/testPrintPage';
 import packageJson from '../../../../../package.json';
 import styles from '../TestPrint.module.css';
+import cardStyles from '../InstrumentCard.module.css';
 import optionStyles from '../PrinterOption.module.css';
 import listStyles from '../PrinterOptionList.module.css';
 import buttonStyles from 'renderer/base/Button.module.css';
@@ -19,6 +21,13 @@ vi.mock('renderer/services/printers', () => ({
   fetchPrinters: vi.fn(),
   updatePrinter: vi.fn(),
   togglePrinterActive: vi.fn(),
+}));
+
+// Partial mock on purpose: the label the queue shows comes from the real module, so the screen and the
+// socket path cannot drift into two names for the same job.
+vi.mock('renderer/services/testReceipt', async importOriginal => ({
+  ...(await importOriginal<typeof import('renderer/services/testReceipt')>()),
+  fetchTestReceipt: vi.fn(),
 }));
 
 const kitchen: Printer = {
@@ -32,6 +41,10 @@ const kitchen: Printer = {
 };
 const bar: Printer = { ...kitchen, id: 2, name: 'Bar', station: 'bar', paper_width: 58 };
 
+const RECEIPT_BUTTON = 'Imprimir comprovante de teste';
+const PAGE_BUTTON = 'Imprimir página de teste';
+const MEASURE_BUTTON = 'Imprimir página de medição';
+
 function renderScreen(): ReturnType<typeof render> {
   return render(
     <MessagingProvider>
@@ -42,6 +55,11 @@ function renderScreen(): ReturnType<typeof render> {
 
 function options(): HTMLElement[] {
   return screen.getAllByRole('radio');
+}
+
+// One region per instrument: the <section> is named by its own title.
+function instruments(): HTMLElement[] {
+  return screen.getAllByRole('region');
 }
 
 // The text of the preview, line by line, in order.
@@ -68,6 +86,10 @@ describe('TestPrint', () => {
         { name: 'Bar', displayName: 'Bar', isDefault: false },
       ]);
     vi.mocked(window.electron.printTest).mockReset().mockResolvedValue('enqueued');
+    vi.mocked(window.electron.enqueue).mockReset().mockResolvedValue('enqueued');
+    vi.mocked(fetchTestReceipt)
+      .mockReset()
+      .mockResolvedValue([{ content: '<html>teste</html>', copies: 1, device_name: 'EPSON TM-T20' }]);
   });
 
   afterEach(() => {
@@ -103,15 +125,43 @@ describe('TestPrint', () => {
     expect(column).toHaveClass(styles.column);
     expect(previewColumn).toHaveClass(styles.previewColumn);
     expect(screen.getByText('Impressora', { selector: 'div' })).toHaveClass(styles.label);
-    expect(screen.getByText('Página de teste')).toHaveClass(styles.label);
+    expect(screen.getByText('Página de teste', { selector: `.${styles.label}` })).toHaveClass(styles.label);
     expect(screen.getByRole('radiogroup')).toHaveClass(listStyles.list);
     expect(screen.getByRole('radiogroup')).toHaveAccessibleName('Impressora');
-    expect(screen.getByRole('button', { name: 'Imprimir página de teste' }).parentElement).toHaveClass(
-      styles.actionRow
-    );
-    expect(screen.getByRole('status')).toHaveClass(styles.message);
-    expect(screen.getByRole('status')).toHaveClass(styles.messageMuted);
+    expect(instruments()[0].parentElement).toHaveClass(styles.instruments);
     expect(container.querySelector(`.${styles.paper}`)?.parentElement).toHaveClass(styles.previewBackdrop);
+    expect(container.querySelector(`.${styles.previewNote}`)).toBeInTheDocument();
+  });
+
+  it('carries the layout classes of each instrument card', async () => {
+    renderScreen();
+    await screen.findAllByRole('radio');
+
+    const [receipt] = instruments();
+    expect(receipt).toHaveClass(cardStyles.root);
+    expect(within(receipt).getByText('Comprovante de teste')).toHaveClass(cardStyles.name);
+    expect(within(receipt).getByText('Comprovante de teste').parentElement).toHaveClass(cardStyles.head);
+    expect(receipt.querySelector(`.${cardStyles.proves}`)).toHaveTextContent('configuração de impressão');
+    expect(receipt.querySelector(`.${cardStyles.paper}`)).toHaveTextContent('servidor');
+    expect(within(receipt).getByRole('button', { name: RECEIPT_BUTTON }).parentElement).toHaveClass(cardStyles.actions);
+    expect(within(receipt).getByRole('status')).toHaveClass(cardStyles.message);
+    expect(within(receipt).getByRole('status')).toHaveClass(cardStyles.messageMuted);
+  });
+
+  it('names the three instruments, and none of them is just "Teste"', async () => {
+    renderScreen();
+    await screen.findAllByRole('radio');
+
+    expect(instruments()).toHaveLength(3);
+    expect(instruments().map(card => card.querySelector(`.${cardStyles.name}`)?.textContent)).toEqual([
+      'Comprovante de teste',
+      'Página de teste',
+      'Página de medição',
+    ]);
+    expect(screen.getByRole('button', { name: RECEIPT_BUTTON })).toBeEnabled();
+    expect(screen.getByRole('button', { name: PAGE_BUTTON })).toBeEnabled();
+    expect(screen.getByRole('button', { name: MEASURE_BUTTON })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Imprimir teste' })).not.toBeInTheDocument();
   });
 
   it('says so when no printer is registered', async () => {
@@ -121,22 +171,30 @@ describe('TestPrint', () => {
     expect(await screen.findByText('Nenhuma impressora cadastrada para este restaurante.')).toHaveClass(styles.empty);
   });
 
-  it('opens with the intro of the design', async () => {
+  it('opens saying there are three instruments and where each paper comes from', async () => {
     renderScreen();
     await screen.findAllByRole('radio');
 
-    expect(
-      screen.getByText(
-        'Imprime uma página gerada aqui mesmo, sem depender do servidor. Use na instalação ou para conferir se a impressora certa responde.'
-      )
-    ).toHaveClass(styles.intro);
+    expect(screen.getByText(/Três instrumentos/)).toHaveClass(styles.intro);
+    expect(screen.getByText(/Três instrumentos/)).toHaveTextContent('montado pelo servidor');
+    expect(screen.getByText(/Três instrumentos/)).toHaveTextContent('geradas neste computador');
+  });
+
+  it('says the test receipt has no preview, and the preview is of the local page', async () => {
+    const { container } = renderScreen();
+    await screen.findAllByRole('radio');
+
+    const note = container.querySelector(`.${styles.previewNote}`);
+    expect(note).toHaveTextContent('A pré-visualização é da página de teste');
+    expect(note).toHaveTextContent('O comprovante de teste não aparece nesta coluna');
+    expect(container.querySelectorAll(`.${styles.paper}`)).toHaveLength(1);
   });
 
   it('picking another one moves the selection and clears the answer about the previous', async () => {
     renderScreen();
     await screen.findAllByRole('radio');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir página de teste' }));
+    fireEvent.click(screen.getByRole('button', { name: PAGE_BUTTON }));
     expect(await screen.findByText(/Enviado às .*Confira se a página saiu\./)).toBeInTheDocument();
 
     fireEvent.click(options()[1]);
@@ -146,12 +204,12 @@ describe('TestPrint', () => {
     expect(screen.queryByText(/Enviado às/)).not.toBeInTheDocument();
   });
 
-  it('prints with the registration, the translated sector, the roll and the resolved device', async () => {
+  it('prints the local page with the registration, the translated sector, the roll and the resolved device', async () => {
     renderScreen();
     await screen.findAllByRole('radio');
 
     fireEvent.click(options()[1]);
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir página de teste' }));
+    fireEvent.click(screen.getByRole('button', { name: PAGE_BUTTON }));
 
     await waitFor(() =>
       expect(window.electron.printTest).toHaveBeenCalledWith({
@@ -159,9 +217,47 @@ describe('TestPrint', () => {
         stationLabel: 'Bar',
         paperWidth: 58,
         deviceName: 'Bar',
+        purpose: 'check',
       })
     );
     expect(window.electron.rawPrint).not.toHaveBeenCalled();
+    expect(window.electron.enqueue).not.toHaveBeenCalled();
+  });
+
+  it('prints the measuring page through the same channel, with the measuring purpose', async () => {
+    renderScreen();
+    await screen.findAllByRole('radio');
+
+    fireEvent.click(screen.getByRole('button', { name: MEASURE_BUTTON }));
+
+    await waitFor(() =>
+      expect(window.electron.printTest).toHaveBeenCalledWith(expect.objectContaining({ purpose: 'measure' }))
+    );
+    expect(await screen.findByText(/Enviado às .*Confira se a página saiu\./)).toBeInTheDocument();
+  });
+
+  it('fetches the test receipt from the server and queues it with its own kind, without an order', async () => {
+    renderScreen();
+    await screen.findAllByRole('radio');
+
+    fireEvent.click(screen.getByRole('button', { name: RECEIPT_BUTTON }));
+
+    await waitFor(() => expect(fetchTestReceipt).toHaveBeenCalledWith(1));
+    expect(window.electron.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'test-receipt',
+        source: 'event',
+        label: 'o comprovante de teste',
+        orderUuid: undefined,
+        items: [
+          expect.objectContaining({
+            payload: expect.objectContaining({ content: '<html>teste</html>', copies: 1, deviceName: 'EPSON TM-T20' }),
+          }),
+        ],
+      })
+    );
+    expect(window.electron.printTest).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Enviado às .*Confira se o comprovante saiu\./)).toBeInTheDocument();
   });
 
   it('says it was sent, not printed, and shows the sending state meanwhile', async () => {
@@ -170,23 +266,54 @@ describe('TestPrint', () => {
     const { container } = renderScreen();
     await screen.findAllByRole('radio');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir página de teste' }));
+    fireEvent.click(screen.getByRole('button', { name: PAGE_BUTTON }));
 
     const busy = await screen.findByRole('button', { name: 'Imprimindo…' });
     expect(busy).toBeDisabled();
-    expect(busy).toHaveStyle({ height: '44px' });
-    expect(busy).toHaveClass(buttonStyles.containedPrimary);
-    expect(screen.getByText('Enviando para EPSON TM-T20…')).toHaveClass(styles.messageWorking);
+    expect(busy).toHaveStyle({ height: '38px' });
+    expect(busy).toHaveClass(buttonStyles.outlined);
+    expect(screen.getByText('Enviando a página de teste para EPSON TM-T20…')).toHaveClass(cardStyles.messageWorking);
     expect(screen.getByText('progress_activity')).toHaveClass('spin');
 
     await act(async () => resolve('enqueued'));
 
     const done = screen.getByText(/Enviado às \d{2}:\d{2}\. Confira se a página saiu\./);
-    expect(done).toHaveClass(styles.messageOk);
+    expect(done).toHaveClass(cardStyles.messageOk);
     expect(screen.getByText('check_circle')).toHaveClass(iconStyles.root);
     expect(screen.queryByText(/\bimpresso\b/i)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Imprimir página de teste' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: PAGE_BUTTON })).toBeEnabled();
     expectNoUndefinedClasses(container);
+  });
+
+  it('the test receipt keeps the primary button of the design, and names itself while sending', async () => {
+    let resolve: (value: 'enqueued') => void = () => undefined;
+    vi.mocked(window.electron.enqueue).mockReturnValue(new Promise(r => (resolve = r)));
+    renderScreen();
+    await screen.findAllByRole('radio');
+
+    const button = screen.getByRole('button', { name: RECEIPT_BUTTON });
+    expect(button).toHaveStyle({ height: '44px' });
+    expect(button).toHaveClass(buttonStyles.containedPrimary);
+
+    fireEvent.click(button);
+
+    expect(await screen.findByText('Enviando o comprovante de teste para EPSON TM-T20…')).toHaveClass(
+      cardStyles.messageWorking
+    );
+
+    await act(async () => resolve('enqueued'));
+  });
+
+  it('one instrument being sent holds the other two still', async () => {
+    vi.mocked(window.electron.printTest).mockReturnValue(new Promise(() => undefined));
+    renderScreen();
+    await screen.findAllByRole('radio');
+
+    fireEvent.click(screen.getByRole('button', { name: MEASURE_BUTTON }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: RECEIPT_BUTTON })).toBeDisabled());
+    expect(screen.getByRole('button', { name: PAGE_BUTTON })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Imprimindo…' })).toBeDisabled();
   });
 
   it('two quick clicks queue one page', async () => {
@@ -195,7 +322,7 @@ describe('TestPrint', () => {
     renderScreen();
     await screen.findAllByRole('radio');
 
-    const button = screen.getByRole('button', { name: 'Imprimir página de teste' });
+    const button = screen.getByRole('button', { name: PAGE_BUTTON });
     fireEvent.click(button);
     fireEvent.click(button);
 
@@ -208,14 +335,14 @@ describe('TestPrint', () => {
     renderScreen();
     await screen.findAllByRole('radio');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir página de teste' }));
+    fireEvent.click(screen.getByRole('button', { name: PAGE_BUTTON }));
     await screen.findByText(/Enviado às/);
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir página de teste' }));
+    fireEvent.click(screen.getByRole('button', { name: PAGE_BUTTON }));
 
     await waitFor(() => expect(window.electron.printTest).toHaveBeenCalledTimes(2));
   });
 
-  it('lets a registration that matches no device be tested, and says where it will come out', async () => {
+  it('a registration that matches no device keeps the local pages and withdraws the test receipt', async () => {
     vi.mocked(window.electron.listPrinters).mockResolvedValue([
       { name: 'Outra', displayName: 'Outra', isDefault: true },
     ]);
@@ -226,12 +353,32 @@ describe('TestPrint', () => {
     expect(warnings).toHaveLength(2);
     expect(warnings[0]).toHaveClass(optionStyles.warning);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir página de teste' }));
+    const unavailable = instruments()[0].querySelector(`.${cardStyles.unavailable}`);
+    expect(unavailable).toHaveTextContent('Não sai nesta máquina');
+    expect(unavailable).toHaveTextContent('EPSON TM-T20');
+    expect(screen.getByRole('button', { name: RECEIPT_BUTTON })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: PAGE_BUTTON }));
 
     await waitFor(() =>
       expect(window.electron.printTest).toHaveBeenCalledWith(expect.objectContaining({ deviceName: null }))
     );
     expect(previewLines(document.body)).toContain('Impressora: padrão do Windows');
+    expect(fetchTestReceipt).not.toHaveBeenCalled();
+  });
+
+  it('does not queue a test receipt the server addressed to a device of another machine', async () => {
+    vi.mocked(fetchTestReceipt).mockResolvedValue([
+      { content: '<html>teste</html>', copies: 1, device_name: 'Impressora do balcão' },
+    ]);
+    renderScreen();
+    await screen.findAllByRole('radio');
+
+    fireEvent.click(screen.getByRole('button', { name: RECEIPT_BUTTON }));
+
+    const inline = await screen.findByRole('alert');
+    expect(inline).toHaveTextContent('nenhuma impressora desta máquina atende o cadastro');
+    expect(window.electron.enqueue).not.toHaveBeenCalled();
   });
 
   it('does not accuse a printer when the computer printers could not be read', async () => {
@@ -240,6 +387,7 @@ describe('TestPrint', () => {
     await screen.findAllByRole('radio');
 
     expect(screen.queryByText('Não encontrada — sai na padrão')).not.toBeInTheDocument();
+    expect(document.querySelector(`.${cardStyles.unavailable}`)).toBeNull();
   });
 
   it('shows the cause when the page cannot be queued, in the error colour and in the toast', async () => {
@@ -249,13 +397,30 @@ describe('TestPrint', () => {
     renderScreen();
     await screen.findAllByRole('radio');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir página de teste' }));
+    fireEvent.click(screen.getByRole('button', { name: PAGE_BUTTON }));
 
     const inline = await screen.findByRole('alert');
     expect(inline).toHaveTextContent('Não foi possível enviar: disco cheio.');
-    expect(inline).toHaveClass(styles.messageErr);
+    expect(inline).toHaveClass(cardStyles.messageErr);
     expect(await screen.findByText('Não foi possível enviar a página de teste: disco cheio.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Imprimir página de teste' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: PAGE_BUTTON })).toBeEnabled();
+  });
+
+  it('shows the cause when the test receipt cannot be fetched from the server', async () => {
+    vi.mocked(fetchTestReceipt).mockRejectedValue(new Error('Request failed with status code 404'));
+    renderScreen();
+    await screen.findAllByRole('radio');
+
+    fireEvent.click(screen.getByRole('button', { name: RECEIPT_BUTTON }));
+
+    const inline = await screen.findByRole('alert');
+    expect(inline).toHaveTextContent('Não foi possível enviar: não foi possível obter o comprovante do servidor.');
+    expect(
+      await screen.findByText(
+        'Não foi possível enviar o comprovante de teste: não foi possível obter o comprovante do servidor.'
+      )
+    ).toBeInTheDocument();
+    expect(window.electron.enqueue).not.toHaveBeenCalled();
   });
 
   it('does not ask twice on first entry with the sidebar reading, and reads again on each return', async () => {
@@ -286,7 +451,7 @@ describe('TestPrint', () => {
     renderScreen();
     await screen.findAllByRole('radio');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Imprimir página de teste' }));
+    fireEvent.click(screen.getByRole('button', { name: PAGE_BUTTON }));
 
     await waitFor(() => expect(options()[1]).toBeDisabled());
     fireEvent.click(options()[1]);
