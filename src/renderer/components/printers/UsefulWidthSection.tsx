@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AxiosError } from 'axios';
 import Button from 'renderer/base/Button';
 import Chip from 'renderer/base/Chip';
 import Stepper from 'renderer/base/Stepper';
@@ -6,6 +7,7 @@ import Switch from 'renderer/base/Switch';
 import { printFailureReason } from 'renderer/helpers/printFailure';
 import type { ResolvedPrinter } from 'renderer/hooks/usePrinters';
 import { useMessaging } from 'renderer/providers/messaging';
+import { apiValidationMessage } from 'renderer/services/apiMessage';
 import { log } from 'renderer/services/log';
 import { USEFUL_WIDTH_MAX_MM, USEFUL_WIDTH_MIN_MM } from 'shared/printerGeometry';
 import { TEST_PRINT_SCALE_TITLE } from 'shared/testPrintContent';
@@ -15,21 +17,26 @@ import styles from './UsefulWidthSection.module.css';
 
 interface UsefulWidthSectionProps {
   printer: ResolvedPrinter;
-  // Saved on this machine for printer.resolvedDevice; null is automatic.
+  // A área imprimível do CADASTRO, como o servidor a devolveu; null é automática.
   usefulWidthMm: number | null;
-  // A altura da página forçada, salva para o mesmo dispositivo; null é automática (spec 101).
+  // A altura da página do mesmo cadastro; null é automática (spec 101).
   pageHeightMm: number | null;
-  onChange(deviceName: string, usefulWidthMm: number | null): Promise<void>;
-  onPageHeightChange(deviceName: string, pageHeightMm: number | null): Promise<void>;
+  // O que o cache desta máquina aplica hoje (projeção da última sincronização). Só aparece na tela quando
+  // discorda do cadastro: é o que separa "o painel já tem o valor novo" de "esta máquina já o adotou".
+  appliedUsefulWidthMm: number | null;
+  onChange(printer: ResolvedPrinter, usefulWidthMm: number | null): Promise<void>;
+  onPageHeightChange(printer: ResolvedPrinter, pageHeightMm: number | null): Promise<void>;
 }
 
-// The part of the printer drawer that is about THIS computer, not the registration (spec 95, RF-07). Every
-// change is saved at once, through its own channel, and is not part of the drawer's draft: the drawer's button
-// says "Salvar no servidor", and this never goes to the server.
+// A área imprimível é do CADASTRO (spec 109, RN-01), não desta máquina: o mesmo valor vale em todo PDV da loja
+// que imprima naquele dispositivo, e o painel edita o mesmo campo. Cada mudança vai para o servidor na hora,
+// por uma gravação própria, e não entra no rascunho da gaveta: misturá-la no "Salvar no servidor" faria o
+// operador salvar duas coisas para ver uma mudar, e o que a tela mostra depois vem da releitura de /printers.
 const UsefulWidthSection: React.FC<UsefulWidthSectionProps> = ({
   printer,
   usefulWidthMm,
   pageHeightMm,
+  appliedUsefulWidthMm,
   onChange,
   onPageHeightChange,
 }) => {
@@ -42,36 +49,38 @@ const UsefulWidthSection: React.FC<UsefulWidthSectionProps> = ({
   const [asking, setAsking] = useState(false);
   const device = printer.resolvedDevice;
 
-  if (!device) {
-    return (
-      <section className={styles.root} aria-labelledby="useful-width-title">
-        <span id="useful-width-title" className={styles.label}>
-          Largura útil nesta máquina
-        </span>
-        <p className={styles.hint}>
-          Disponível quando a impressora do Windows deste cadastro for encontrada nesta máquina. Se acabou de escolhê-la
-          acima, salve o cadastro e abra de novo.
-        </p>
-      </section>
-    );
+  // O 422 é o jeito de a API recusar o valor (faixa, ou a largura nula com altura gravada), e o texto dela é o
+  // único que diz qual campo foi recusado: mostrá-lo é o que diferencia "o servidor não aceitou 999" de
+  // "a internet caiu".
+  function failureMessage(err: unknown, what: string): string {
+    if (err instanceof AxiosError && err.response?.status === 403) {
+      return `${what} Sem permissão para alterar as impressoras; peça ao administrador do restaurante.`;
+    }
+
+    const detail = apiValidationMessage(err);
+
+    return detail ? `${what} ${detail}` : `${what} Verifique a internet deste computador e tente novamente.`;
   }
 
-  // Arrows, not function declarations: a hoisted declaration does not keep the narrowing of `device` above.
-  const save = async (next: number | null): Promise<boolean> => {
+  async function save(next: number | null): Promise<boolean> {
     try {
-      await onChange(device, next);
+      await onChange(printer, next);
 
       return true;
     } catch (err: unknown) {
       log.error('save useful width failed', err);
-      handleOpen('Não foi possível salvar a largura útil neste computador.');
+      handleOpen(failureMessage(err, 'Não foi possível salvar a largura útil no cadastro.'));
 
       return false;
     }
-  };
+  }
 
   // Queued, not printed: "enviada" is the honest word, like the test button of the card.
-  const send = async (purpose: 'check' | 'measure'): Promise<void> => {
+  async function send(purpose: 'check' | 'measure'): Promise<void> {
+    if (device === null) {
+      return;
+    }
+
     const page = purpose === 'measure' ? 'a página de medição' : 'a página de teste';
 
     setSending(true);
@@ -97,32 +106,38 @@ const UsefulWidthSection: React.FC<UsefulWidthSectionProps> = ({
     } finally {
       setSending(false);
     }
-  };
+  }
 
   // Saved as read (spec 95, RN-12): the scale marks every 5 mm, so the number is a floor and never cuts.
-  const answer = async (mark: number): Promise<void> => {
+  async function answer(mark: number): Promise<void> {
     if (await save(mark)) {
       setAsking(false);
-      handleOpen(`Largura útil de ${mark} mm salva nesta máquina. Imprima o teste para conferir a moldura.`);
+      handleOpen(`Largura útil de ${mark} mm salva no cadastro. Imprima o teste para conferir a moldura.`);
     }
-  };
+  }
 
-  const saveHeight = async (next: number | null): Promise<void> => {
+  async function saveHeight(next: number | null): Promise<void> {
     try {
-      await onPageHeightChange(device, next);
+      await onPageHeightChange(printer, next);
     } catch (err: unknown) {
       log.error('save page height failed', err);
-      handleOpen('Não foi possível salvar a altura da página neste computador.');
+      handleOpen(failureMessage(err, 'Não foi possível salvar a altura da página no cadastro.'));
     }
-  };
+  }
 
   const adjusted = usefulWidthMm !== null;
 
   return (
     <section className={styles.root} aria-labelledby="useful-width-title">
       <span id="useful-width-title" className={styles.label}>
-        Largura útil nesta máquina
+        Área imprimível do cadastro
       </span>
+      {device === null && (
+        <p className={styles.hint}>
+          Nenhuma impressora desta máquina atende este cadastro. O ajuste é salvo no cadastro e vale na máquina onde “
+          {printer.name}” estiver instalada — é lá que se mede e se imprime o teste.
+        </p>
+      )}
       <div className={styles.row}>
         <div className={styles.rowText}>
           <div>Ajustar a largura útil</div>
@@ -150,14 +165,16 @@ const UsefulWidthSection: React.FC<UsefulWidthSectionProps> = ({
         />
       )}
       {adjusted && <PageHeightField pageHeightMm={pageHeightMm} onChange={next => void saveHeight(next)} />}
-      <div className={styles.actions}>
-        <Button size={34} variant="outlined" disabled={sending} onClick={() => void send('measure')}>
-          Medir
-        </Button>
-        <Button size={34} variant="text" disabled={sending} onClick={() => void send('check')}>
-          Imprimir teste
-        </Button>
-      </div>
+      {device !== null && (
+        <div className={styles.actions}>
+          <Button size={34} variant="outlined" disabled={sending} onClick={() => void send('measure')}>
+            Medir
+          </Button>
+          <Button size={34} variant="text" disabled={sending} onClick={() => void send('check')}>
+            Imprimir teste
+          </Button>
+        </div>
+      )}
       {asking && (
         <div className={styles.question} role="group" aria-labelledby="useful-width-question">
           <span id="useful-width-question" className={styles.questionText}>
@@ -175,8 +192,16 @@ const UsefulWidthSection: React.FC<UsefulWidthSectionProps> = ({
           </Button>
         </div>
       )}
+      {appliedUsefulWidthMm !== usefulWidthMm && (
+        <p className={styles.hint}>
+          Em vigor nesta máquina: {appliedUsefulWidthMm === null ? 'automática' : `${appliedUsefulWidthMm} mm`}. O valor
+          do cadastro passa a valer na próxima sincronização.
+        </p>
+      )}
       <p className={styles.hint}>
-        Vale para todo cadastro que usa “{device}” neste computador. Fica salvo aqui, não no servidor.
+        {device === null
+          ? 'Fica salva no cadastro, e o painel ajusta o mesmo valor.'
+          : `Fica salva no cadastro: vale em todo computador desta loja que imprima em “${device}”, e o painel ajusta o mesmo valor.`}
       </p>
     </section>
   );

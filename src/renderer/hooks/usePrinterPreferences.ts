@@ -1,24 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { log } from 'renderer/services/log';
 import type { PrinterPreferences } from 'shared/printerGeometry';
 
 interface PrinterPreferencesState {
-  // Every Windows device with a useful width saved on this machine. {} until the first read lands.
+  // Every Windows device with a useful width in force on this machine. {} until the first read lands.
   preferences: PrinterPreferences;
-  // Saves (null = automatic) and adopts the map the main process answers with, never a local merge: the main
-  // process folds another spelling of the same device into one entry, and only its answer says so. Rejects
-  // when the write fails, so the caller can say it.
-  setUsefulWidth(deviceName: string, usefulWidthMm: number | null): Promise<void>;
-  // A altura da página forçada; null é automática (spec 101). Rejeita quando o dispositivo não tem largura
-  // salva, porque aí não há geometria explícita em que a altura valha.
-  setPageHeight(deviceName: string, pageHeightMm: number | null): Promise<void>;
 }
 
+// Leitura só. A área imprimível é do cadastro desde a spec 109 (RN-01), e o arquivo é a projeção da última
+// sincronização (RN-02): quem escreve é a sincronização, por `setPrinterPreferences`, com o mapa inteiro. A
+// tela lê isto para dizer o que está EM VIGOR nesta máquina, que é o que separa "o painel já tem o valor novo"
+// de "esta máquina já o adotou".
 // One screen reads this (the printers screen), so no shared store.
 export function usePrinterPreferences(): PrinterPreferencesState {
   const [preferences, setPreferences] = useState<PrinterPreferences>({});
-  // A write that lands before the first read must not be overwritten by it: the read is older.
-  const wrote = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -26,7 +21,7 @@ export function usePrinterPreferences(): PrinterPreferencesState {
     window.electron
       .printerPreferences()
       .then(read => {
-        if (alive && !wrote.current) {
+        if (alive) {
           setPreferences(read);
         }
       })
@@ -40,19 +35,5 @@ export function usePrinterPreferences(): PrinterPreferencesState {
     };
   }, []);
 
-  const setUsefulWidth = useCallback(async (deviceName: string, usefulWidthMm: number | null): Promise<void> => {
-    const next = await window.electron.setPrinterUsefulWidth(deviceName, usefulWidthMm);
-
-    wrote.current = true;
-    setPreferences(next);
-  }, []);
-
-  const setPageHeight = useCallback(async (deviceName: string, pageHeightMm: number | null): Promise<void> => {
-    const next = await window.electron.setPrinterPageHeight(deviceName, pageHeightMm);
-
-    wrote.current = true;
-    setPreferences(next);
-  }, []);
-
-  return { preferences, setUsefulWidth, setPageHeight };
+  return { preferences };
 }

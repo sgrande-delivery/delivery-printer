@@ -18,7 +18,7 @@ vi.mock('../../ipc-events/onRawPrint', () => ({ printReceipt }));
 import { onPrintTest } from '../../ipc-events/onPrintTest';
 import { onQueueState } from '../../ipc-events/onQueueState';
 import { printQueueStore } from '../print-queue-store';
-import { writePrinterUsefulWidth } from '../../printerPreferences';
+import { writePrinterPreferences } from '../../printerPreferences';
 
 const event = {} as Parameters<typeof onPrintTest>[0];
 const request = { printerName: 'Cozinha', stationLabel: 'Cozinha', paperWidth: 80, deviceName: 'EPSON TM-T20' };
@@ -71,7 +71,7 @@ describe('test print', () => {
 
   // Spec 95, RN-11: measuring through a saved width would make the app cut the scale at the number saved.
   it('queues the measuring page over the whole roll, ignoring the useful width saved for the device', async () => {
-    writePrinterUsefulWidth('EPSON TM-T20', 72);
+    writePrinterPreferences({ 'EPSON TM-T20': { usefulWidthMm: 72 } });
     printReceipt.mockResolvedValue(undefined);
 
     onPrintTest(event, { ...request, purpose: 'measure' });
@@ -85,7 +85,7 @@ describe('test print', () => {
   });
 
   it('lays the ordinary test page out in the useful width saved for the device, and does not measure', async () => {
-    writePrinterUsefulWidth('EPSON TM-T20', 72);
+    writePrinterPreferences({ 'EPSON TM-T20': { usefulWidthMm: 72 } });
     printReceipt.mockResolvedValue(undefined);
 
     // No purpose is what both screens send today (PrinterItem, the /print-test screen); 'check' is the same page.
@@ -95,7 +95,7 @@ describe('test print', () => {
 
     for (const [payload] of printReceipt.mock.calls) {
       expect(payload).not.toHaveProperty('measurePaperWidthMm');
-      expect(payload.content).toContain('Geometria: largura útil de 72 mm, desta máquina');
+      expect(payload.content).toContain('Geometria: largura útil de 72 mm, do cadastro');
       expect(payload.content).toContain('max-width: calc(72mm - 4mm) !important');
     }
   });

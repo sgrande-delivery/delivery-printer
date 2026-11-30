@@ -73,7 +73,6 @@ describe('PrinterDrawer', () => {
         { name: 'Bematech', displayName: 'Bematech', isDefault: true },
       ]);
     vi.mocked(window.electron.printerPreferences).mockReset().mockResolvedValue({});
-    vi.mocked(window.electron.setPrinterUsefulWidth).mockClear();
   });
 
   describe('the shape of the design', () => {
@@ -652,63 +651,109 @@ describe('PrinterDrawer', () => {
       expect(proceeded).toBe(true);
     });
   });
-  describe('the useful width on this machine (spec 95)', () => {
+  describe('a área imprimível do cadastro (spec 109)', () => {
     function foundCozinha(): void {
       vi.mocked(window.electron.listPrinters).mockResolvedValue([
         { name: 'Cozinha', displayName: 'Cozinha', isDefault: true },
       ]);
     }
 
-    it('offers nothing to adjust while the Windows printer of the registration is not found', async () => {
+    // Decisão pendente 6: o valor é do cadastro, então esta máquina não decide se ele pode ser editado.
+    it('offers the adjustment even when the Windows printer of the registration is not found here', async () => {
       renderScreen();
       const dialog = await openDrawer();
 
-      expect(within(dialog).getByText(/Disponível quando a impressora do Windows/)).toBeInTheDocument();
-      expect(within(dialog).queryByRole('switch', { name: 'Ajustar a largura útil' })).not.toBeInTheDocument();
+      expect(within(dialog).getByText(/Nenhuma impressora desta máquina atende este cadastro/)).toBeInTheDocument();
+      expect(within(dialog).getByRole('switch', { name: 'Ajustar a largura útil' })).toBeInTheDocument();
     });
 
-    it('saves at once on this computer, outside the draft: nothing to discard and nothing sent to the server', async () => {
+    it('saves on the server at once, outside the draft, with the whole record plus the pair of keys', async () => {
       foundCozinha();
       renderScreen();
       fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
 
       fireEvent.click(screen.getByRole('switch', { name: 'Ajustar a largura útil' }));
 
-      await waitFor(() => expect(window.electron.setPrinterUsefulWidth).toHaveBeenCalledWith('Cozinha', 72));
-      await screen.findByText('72 mm');
+      await waitFor(() =>
+        expect(updatePrinter).toHaveBeenCalledWith(3, {
+          name: 'Cozinha',
+          address: 'Rua A, 1',
+          activated: true,
+          copies: 2,
+          paper_width: 80,
+          station: 'kitchen',
+          useful_width_mm: 72,
+          page_height_mm: null,
+        })
+      );
+      // O disco só recebe a projeção da sincronização — o mapa inteiro, vazio enquanto nenhum cadastro tem
+      // largura. A gaveta não escreve entrada de dispositivo nenhuma.
+      for (const [written] of vi.mocked(window.electron.setPrinterPreferences).mock.calls) {
+        expect(written).toEqual({});
+      }
 
       fireEvent.keyDown(document, { key: 'Escape' });
 
       expect(screen.queryByText('Descartar as alterações?')).not.toBeInTheDocument();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(updatePrinter).not.toHaveBeenCalled();
     });
 
-    it('shows on the card the width saved for the device, matched the way the print matches it', async () => {
+    // RN-07: a API avalia "altura não nula exige largura não nula" depois do PUT, então metade do par é 422.
+    it('nulls the height together with the width when the adjustment is turned off', async () => {
       foundCozinha();
-      vi.mocked(window.electron.printerPreferences).mockResolvedValue({ COZINHA: { usefulWidthMm: 70 } });
+      vi.mocked(fetchPrinters).mockResolvedValue([{ ...registered, useful_width_mm: 72, page_height_mm: 3000 }]);
+      renderScreen();
+      fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+
+      fireEvent.click(screen.getByRole('switch', { name: 'Ajustar a largura útil' }));
+
+      await waitFor(() =>
+        expect(updatePrinter).toHaveBeenCalledWith(
+          3,
+          expect.objectContaining({ useful_width_mm: null, page_height_mm: null })
+        )
+      );
+    });
+
+    it('keeps the registered height when only the width changes', async () => {
+      foundCozinha();
+      vi.mocked(fetchPrinters).mockResolvedValue([{ ...registered, useful_width_mm: 72, page_height_mm: 3000 }]);
+      renderScreen();
+      fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Aumentar Largura útil' }));
+
+      await waitFor(() =>
+        expect(updatePrinter).toHaveBeenCalledWith(
+          3,
+          expect.objectContaining({ useful_width_mm: 73, page_height_mm: 3000 })
+        )
+      );
+    });
+
+    it('shows on the card the width of the registration, and reads the list again after saving', async () => {
+      foundCozinha();
+      vi.mocked(fetchPrinters).mockResolvedValue([{ ...registered, useful_width_mm: 70 }]);
       renderScreen();
 
       expect(
         await screen.findByText('Cozinha · 2 cópias · bobina 80 mm · largura útil 70 mm · ativa')
       ).toBeInTheDocument();
-    });
 
-    // The stub of setup.ts answers with the written device only; the real channel answers with the whole map,
-    // folded by the main process. The screen must adopt that answer, not merge into what it had.
-    it('adopts the map the main process answers with', async () => {
-      foundCozinha();
-      vi.mocked(window.electron.printerPreferences).mockResolvedValue({ cozinha: { usefulWidthMm: 70 } });
-      vi.mocked(window.electron.setPrinterUsefulWidth).mockResolvedValueOnce({ Cozinha: { usefulWidthMm: 71 } });
-      renderScreen();
-      fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
-      await screen.findByText('70 mm');
-
+      fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
       fireEvent.click(screen.getByRole('button', { name: 'Aumentar Largura útil' }));
 
-      expect(await screen.findByText('71 mm')).toBeInTheDocument();
-      fireEvent.keyDown(document, { key: 'Escape' });
-      expect(await screen.findByText(/largura útil 71 mm/)).toBeInTheDocument();
+      await waitFor(() => expect(fetchPrinters).toHaveBeenCalledTimes(2));
+    });
+
+    it('says what this machine still applies while the registration is already ahead', async () => {
+      foundCozinha();
+      vi.mocked(window.electron.printerPreferences).mockResolvedValue({ COZINHA: { usefulWidthMm: 70 } });
+      vi.mocked(fetchPrinters).mockResolvedValue([{ ...registered, useful_width_mm: 72 }]);
+      renderScreen();
+      fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+
+      expect(await screen.findByText(/Em vigor nesta máquina: 70 mm/)).toBeInTheDocument();
     });
   });
 });

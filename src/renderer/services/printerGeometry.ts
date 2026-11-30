@@ -41,6 +41,26 @@ export function toPreferences(printers: ResolvedPrinter[]): PrinterPreferences {
   return result;
 }
 
+// A escrita da área imprimível no cadastro (spec 109, RF-02): é por aqui que a tela Impressoras grava, e é
+// por aqui que o backfill sobe o valor medido nesta máquina. Manda o registro INTEIRO (RN-14), porque os
+// campos `sometimes` do UpdatePrinterRequest resetam quando omitidos — um corpo parcial reativaria impressora
+// que o operador desligou.
+//
+// A altura cai junto com a largura (RN-07): a API avalia "altura não nula exige largura não nula" sobre o
+// estado DEPOIS do PUT, então limpar só a largura num cadastro com altura gravada é 422. Aqui as duas chaves
+// vão no mesmo corpo, e desligar a área imprimível é mandar o par nulo.
+export async function savePrinterGeometry(
+  printer: ResolvedPrinter,
+  usefulWidthMm: number | null,
+  pageHeightMm: number | null
+): Promise<void> {
+  await updatePrinter(printer.id, {
+    ...toPayload(printer, draftOf(printer)),
+    useful_width_mm: usefulWidthMm,
+    page_height_mm: usefulWidthMm === null ? null : pageHeightMm,
+  });
+}
+
 export interface BackfillCandidate {
   printer: ResolvedPrinter;
   deviceName: string;
@@ -140,17 +160,8 @@ async function readCache(): Promise<PrinterPreferences> {
 
 async function backfill(candidates: BackfillCandidate[]): Promise<void> {
   for (const { printer, deviceName, preference } of candidates) {
-    // O registro INTEIRO (RN-14): os campos `sometimes` do UpdatePrinterRequest resetam quando omitidos, então
-    // um payload parcial reativaria impressora que o operador desligou. A área imprimível entra no payload que
-    // a tela já monta, e não num corpo novo.
-    const payload = {
-      ...toPayload(printer, draftOf(printer)),
-      useful_width_mm: preference.usefulWidthMm,
-      page_height_mm: preference.pageHeightMm ?? null,
-    };
-
     try {
-      await updatePrinter(printer.id, payload);
+      await savePrinterGeometry(printer, preference.usefulWidthMm, preference.pageHeightMm ?? null);
 
       log.info('printer geometry synced', {
         source: 'backfill',

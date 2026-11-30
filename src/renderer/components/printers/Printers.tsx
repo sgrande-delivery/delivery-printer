@@ -4,7 +4,8 @@ import { usePrinterPreferences } from 'renderer/hooks/usePrinterPreferences';
 import { usePrinters } from 'renderer/hooks/usePrinters';
 import type { ResolvedPrinter } from 'renderer/hooks/usePrinters';
 import { useMessaging } from 'renderer/providers/messaging';
-import { findPrinterPreference } from 'shared/printerGeometry';
+import { savePrinterGeometry } from 'renderer/services/printerGeometry';
+import { findPrinterPreference, isPageHeightMm, isUsefulWidthMm } from 'shared/printerGeometry';
 import PrinterDrawer from './PrinterDrawer';
 import PrinterList from './PrinterList';
 import PrintersNotice from './PrintersNotice';
@@ -17,12 +18,32 @@ const Printers: React.FC = () => {
   const { handleOpen } = useMessaging();
   const [editingId, setEditingId] = useState<number | null>(null);
   const editing = printers.find(printer => printer.id === editingId) ?? null;
-  const { preferences, setUsefulWidth, setPageHeight } = usePrinterPreferences();
-  // By the device the registration resolves to, with the same criterion the print uses (spec 95, RN-02).
+  // A leitura do cache desta máquina, só para dizer o que está EM VIGOR aqui: a área imprimível é do cadastro
+  // desde a spec 109, e o arquivo é a projeção da última sincronização (RN-02).
+  const { preferences } = usePrinterPreferences();
+  // Do cadastro, dentro da faixa: a resposta não é validada contra o tipo, e valor fora da faixa não entra no
+  // cache (RN-06), então a tela não pode afirmar um número que a impressão nunca vai aplicar.
   const usefulWidthFor = (printer: ResolvedPrinter): number | null =>
-    findPrinterPreference(preferences, printer.resolvedDevice)?.usefulWidthMm ?? null;
+    isUsefulWidthMm(printer.useful_width_mm) ? printer.useful_width_mm : null;
+  // A altura só existe dentro de um cadastro que tem largura (RN-07).
   const pageHeightFor = (printer: ResolvedPrinter): number | null =>
-    findPrinterPreference(preferences, printer.resolvedDevice)?.pageHeightMm ?? null;
+    usefulWidthFor(printer) !== null && isPageHeightMm(printer.page_height_mm) ? printer.page_height_mm : null;
+  // By the device the registration resolves to, with the same criterion the print uses (spec 95, RN-02).
+  const appliedUsefulWidthFor = (printer: ResolvedPrinter): number | null =>
+    findPrinterPreference(preferences, printer.resolvedDevice)?.usefulWidthMm ?? null;
+
+  // O par de chaves vai junto no mesmo PUT (RN-07, RN-14): a API avalia "altura não nula exige largura não
+  // nula" sobre o estado depois da escrita. Depois de gravar, o que a tela mostra vem da releitura de
+  // /printers, que é o que também reprojeta o cache desta máquina.
+  async function saveUsefulWidth(printer: ResolvedPrinter, usefulWidthMm: number | null): Promise<void> {
+    await savePrinterGeometry(printer, usefulWidthMm, pageHeightFor(printer));
+    refresh();
+  }
+
+  async function savePageHeight(printer: ResolvedPrinter, pageHeightMm: number | null): Promise<void> {
+    await savePrinterGeometry(printer, usefulWidthFor(printer), pageHeightMm);
+    refresh();
+  }
 
   // The list is shared with the sidebar and was loaded when the shell opened: coming here reads it
   // again, because the operator may have changed Windows since. Not a second request on first entry.
@@ -83,9 +104,10 @@ const Printers: React.FC = () => {
           printer={editing}
           devices={devices}
           usefulWidthMm={usefulWidthFor(editing)}
-          onUsefulWidthChange={setUsefulWidth}
+          onUsefulWidthChange={saveUsefulWidth}
           pageHeightMm={pageHeightFor(editing)}
-          onPageHeightChange={setPageHeight}
+          onPageHeightChange={savePageHeight}
+          appliedUsefulWidthMm={appliedUsefulWidthFor(editing)}
           onClose={() => setEditingId(null)}
           onChanged={refresh}
           onSaved={() => {

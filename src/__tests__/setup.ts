@@ -57,8 +57,7 @@ Object.defineProperty(window, 'electron', {
     // accepted, which is a value the real channel never resolves to.
     uiSidebarWidth: vi.fn().mockResolvedValue(SIDEBAR_DEFAULT_WIDTH),
     setUiSidebarWidth: vi.fn().mockImplementation((width: number) => Promise.resolve(clampSidebarWidth(width))),
-    // Refuses what the main process refuses: a stub that saved 90 would let a screen look right under a value
-    // the real channel rejects. Stateless: it resolves to the map holding only the device just written.
+    // O que está em vigor nesta máquina; vazio por default, e cada teste diz o que o cache tem.
     printerPreferences: vi.fn().mockResolvedValue({}),
     // Replaces the whole map, like the main process (spec 109, RN-02), and drops the entry it cannot vouch
     // for instead of rejecting the call: a stub that saved 999 would let a screen look right under a value
@@ -80,27 +79,6 @@ Object.defineProperty(window, 'electron', {
 
       return Promise.resolve(valid);
     }),
-    setPrinterUsefulWidth: vi
-      .fn()
-      .mockImplementation((deviceName: string, usefulWidthMm: number | null): Promise<PrinterPreferences> => {
-        if (deviceName === '' || (usefulWidthMm !== null && !isUsefulWidthMm(usefulWidthMm))) {
-          return Promise.reject(new Error('invalid useful width request'));
-        }
-
-        return Promise.resolve(usefulWidthMm === null ? {} : { [deviceName]: { usefulWidthMm } });
-      }),
-    setPrinterPageHeight: vi
-      .fn()
-      .mockImplementation((deviceName: string, pageHeightMm: number | null): Promise<PrinterPreferences> => {
-        if (deviceName === '' || (pageHeightMm !== null && !isPageHeightMm(pageHeightMm))) {
-          return Promise.reject(new Error('invalid page height request'));
-        }
-
-        // A altura só existe dentro de uma entrada com largura, como no main: o dublê devolve as duas.
-        return Promise.resolve({
-          [deviceName]: pageHeightMm === null ? { usefulWidthMm: 72 } : { usefulWidthMm: 72, pageHeightMm },
-        });
-      }),
     onUiThemeChanged: vi.fn().mockReturnValue(() => undefined),
     updateState: vi.fn().mockImplementation(() => Promise.resolve(idleUpdateState())),
     checkForUpdate: vi.fn().mockImplementation(() => Promise.resolve(idleUpdateState())),

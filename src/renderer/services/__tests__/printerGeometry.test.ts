@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { backfillCandidates, toPreferences } from '../printerGeometry';
+import { backfillCandidates, savePrinterGeometry, toPreferences } from '../printerGeometry';
 import type { ResolvedPrinter } from 'renderer/hooks/usePrinters';
 import type { PrinterPreferences } from 'shared/printerGeometry';
 
@@ -102,6 +102,46 @@ describe('toPreferences', () => {
 
   it('ignores a width the response did not bring at all', () => {
     expect(toPreferences([printer({ useful_width_mm: undefined, page_height_mm: undefined })])).toEqual({});
+  });
+});
+
+describe('savePrinterGeometry', () => {
+  beforeEach(() => {
+    mocks.updatePrinter.mockReset().mockResolvedValue(undefined);
+  });
+
+  // RN-14: os campos `sometimes` do UpdatePrinterRequest resetam quando omitidos, então um corpo parcial
+  // reativaria impressora que o operador desligou.
+  it('sends the whole record with the pair of keys', async () => {
+    await savePrinterGeometry(printer({ station: 'bar', copies: 2, activated: false }), 72, 3000);
+
+    expect(mocks.updatePrinter).toHaveBeenCalledWith(1, {
+      name: 'Cozinha',
+      address: '',
+      activated: false,
+      copies: 2,
+      paper_width: 80,
+      station: 'bar',
+      useful_width_mm: 72,
+      page_height_mm: 3000,
+    });
+  });
+
+  // RN-07: a API avalia "altura não nula exige largura não nula" sobre o estado DEPOIS do PUT, então limpar só
+  // a largura num cadastro com altura gravada é 422. Desligar é mandar o par nulo no mesmo corpo.
+  it('nulls the height together with the width', async () => {
+    await savePrinterGeometry(printer({ useful_width_mm: 72, page_height_mm: 3000 }), null, 3000);
+
+    expect(mocks.updatePrinter).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ useful_width_mm: null, page_height_mm: null })
+    );
+  });
+
+  it('lets the failure through, so the screen can say it', async () => {
+    mocks.updatePrinter.mockRejectedValue(new Error('422'));
+
+    await expect(savePrinterGeometry(printer(), 72, null)).rejects.toThrow('422');
   });
 });
 
