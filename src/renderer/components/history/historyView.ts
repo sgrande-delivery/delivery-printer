@@ -7,7 +7,10 @@ import { KEEP_PRINTED_HTML } from 'shared/queueLimits';
 
 export type HistoryFilter = 'all' | PrintJobKind | 'failed';
 
-// printer-v2.dc.html:659, plus Teste (the queue has that kind and the mock did not), before Falhas.
+// printer-v2.dc.html:659, mais os dois de teste, que o mock não tem, antes de Falhas. Um chip por kind,
+// porque o filtro casa o kind EXATO: kind sem chip só aparece em "Todos", e foi o que aconteceu com o
+// comprovante de teste do servidor — o chip "Teste" não o mostra, são trabalhos diferentes (RN-10). Os
+// rótulos vêm do RECEIPT_KINDS para a Fila e o Histórico nunca nomearem o mesmo trabalho diferente.
 export const HISTORY_FILTERS: Array<{ id: HistoryFilter; label: string }> = [
   { id: 'all', label: 'Todos' },
   { id: 'order-created', label: RECEIPT_KINDS['order-created'].label },
@@ -15,6 +18,7 @@ export const HISTORY_FILTERS: Array<{ id: HistoryFilter; label: string }> = [
   { id: 'board', label: RECEIPT_KINDS.board.label },
   { id: 'board-billing', label: RECEIPT_KINDS['board-billing'].label },
   { id: 'test', label: RECEIPT_KINDS.test.label },
+  { id: 'test-receipt', label: RECEIPT_KINDS['test-receipt'].label },
   { id: 'failed', label: 'Falhas' },
 ];
 

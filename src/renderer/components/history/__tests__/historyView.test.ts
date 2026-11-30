@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PRINT_JOB_KINDS } from 'shared/printQueue';
 import {
   HISTORY_FILTERS,
   buildHistoryRows,
@@ -82,7 +83,7 @@ describe('filterJobs', () => {
   const ids = (filter: Parameters<typeof filterJobs>[1], search = ''): string[] =>
     filterJobs(jobs, filter, search).map(j => j.id);
 
-  it('has the seven filters, in the order of the design with Teste before Falhas', () => {
+  it('has a chip per kind, in the order of the design with the test ones before Falhas', () => {
     expect(HISTORY_FILTERS.map(f => f.label)).toEqual([
       'Todos',
       'Produção',
@@ -90,8 +91,16 @@ describe('filterJobs', () => {
       'Mesa',
       'Conta da mesa',
       'Teste',
+      'Comprovante de teste',
       'Falhas',
     ]);
+  });
+
+  // Kind sem chip fica invisível fora de "Todos": o filtro casa o kind exato.
+  it('leaves no job kind without a chip', () => {
+    const withChip = HISTORY_FILTERS.map(f => f.id);
+
+    expect(PRINT_JOB_KINDS.filter(kind => !withChip.includes(kind))).toEqual([]);
   });
 
   it('each kind shows only its own', () => {
