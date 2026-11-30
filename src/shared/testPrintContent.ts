@@ -67,7 +67,7 @@ export function testPrintGeometryLine(geometry: TestPrintGeometry): string {
     case 'default-printer':
       return 'Geometria: a da impressora padrão do Windows';
     case 'useful-width':
-      return `Geometria: largura útil de ${geometry.widthMm} mm, desta máquina`;
+      return `Geometria: largura útil de ${geometry.widthMm} mm, do cadastro`;
     case 'measure':
       return `Geometria: medição na bobina de ${geometry.paperWidthMm} mm`;
   }

@@ -46,6 +46,7 @@ function renderScreen(): ReturnType<typeof render> {
 describe('Printers', () => {
   beforeEach(() => {
     vi.mocked(fetchPrinters).mockReset();
+    vi.mocked(window.electron.printerPreferences).mockReset().mockResolvedValue({});
     vi.mocked(window.electron.listPrinters)
       .mockReset()
       .mockResolvedValue([{ name: 'EPSON TM-T20', displayName: 'EPSON TM-T20', isDefault: false }]);
@@ -187,6 +188,25 @@ describe('Printers', () => {
     expect(screen.queryByText(/Nenhuma impressora cadastrada/)).not.toBeInTheDocument();
     expect(screen.queryByText('Sem permissão para ver as impressoras')).not.toBeInTheDocument();
     expect(screen.queryByText('Não foi possível carregar as impressoras')).not.toBeInTheDocument();
+  });
+
+  // Spec 109: a área imprimível é do cadastro, e o arquivo desta máquina é só a projeção dele (RN-02).
+  it('shows on the card the width of the registration, not the one cached on this machine', async () => {
+    vi.mocked(window.electron.printerPreferences).mockResolvedValue({ 'EPSON TM-T20': { usefulWidthMm: 70 } });
+    vi.mocked(fetchPrinters).mockResolvedValue([{ ...printer('EPSON TM-T20'), useful_width_mm: 72 }]);
+    renderScreen();
+
+    expect(await screen.findByText(/largura útil 72 mm/)).toBeInTheDocument();
+    expect(screen.queryByText(/largura útil 70 mm/)).not.toBeInTheDocument();
+  });
+
+  // RN-06: valor fora da faixa não entra no cache, então a tela não pode afirmá-lo.
+  it('shows no width when the registration brings one outside the range', async () => {
+    vi.mocked(fetchPrinters).mockResolvedValue([{ ...printer('EPSON TM-T20'), useful_width_mm: 999 }]);
+    renderScreen();
+
+    await screen.findByText('Encontrada nesta máquina');
+    expect(screen.queryByText(/largura útil/)).not.toBeInTheDocument();
   });
 
   it('opens the drawer from the card, with the title that fits the card', async () => {

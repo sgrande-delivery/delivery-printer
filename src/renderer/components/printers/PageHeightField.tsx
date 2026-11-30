@@ -8,13 +8,14 @@ import styles from './PageHeightField.module.css';
 const STEP_MM = 100;
 
 interface PageHeightFieldProps {
-  // Salva nesta máquina para o dispositivo; null é automática.
+  // Salva no cadastro da impressora (spec 109); null é automática.
   pageHeightMm: number | null;
   onChange(pageHeightMm: number | null): void;
 }
 
 // A altura da página que o app força quando a largura útil está ajustada (spec 101). Só aparece com ela
-// ajustada: sem geometria explícita não há `pageSize`, e a altura não teria efeito nenhum (RN-01).
+// ajustada: sem geometria explícita não há `pageSize`, e a altura não teria efeito nenhum (RN-01) — a mesma
+// dependência que o PUT do cadastro cobra, mandando o par de chaves junto (spec 109, RN-07).
 const PageHeightField: React.FC<PageHeightFieldProps> = ({ pageHeightMm, onChange }) => {
   const adjusted = pageHeightMm !== null;
 

@@ -115,7 +115,7 @@ describe('PrinterItem', () => {
     it('queues a test page for the printer of that row, resolved device included', async () => {
       const { container } = renderScreen();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Imprimir teste' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Imprimir página de teste' }));
 
       await waitFor(() =>
         expect(window.electron.printTest).toHaveBeenCalledWith({
@@ -126,7 +126,7 @@ describe('PrinterItem', () => {
         })
       );
       expect(await screen.findByText(/Página de teste enviada/)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Imprimir teste' })).toHaveClass(iconButtonStyles.small);
+      expect(screen.getByRole('button', { name: 'Imprimir página de teste' })).toHaveClass(iconButtonStyles.small);
       expect(window.electron.rawPrint).not.toHaveBeenCalled();
       expectNoUndefinedClasses(container);
     });
@@ -137,7 +137,7 @@ describe('PrinterItem', () => {
       ]);
       renderScreen();
 
-      const button = await screen.findByRole('button', { name: 'Imprimir teste' });
+      const button = await screen.findByRole('button', { name: 'Imprimir página de teste' });
 
       expect(button).toBeDisabled();
       expect(button).toHaveAttribute('title', 'Esta impressora não foi encontrada nesta máquina');
@@ -149,7 +149,7 @@ describe('PrinterItem', () => {
       );
       renderScreen();
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Imprimir teste' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Imprimir página de teste' }));
 
       expect(await screen.findByText(/Não foi possível enviar a página de teste: disco cheio/)).toBeInTheDocument();
     });

@@ -146,7 +146,19 @@ describe('toPayload', () => {
       copies: 2,
       paper_width: 80,
       station: 'kitchen',
+      useful_width_mm: null,
+      page_height_mm: null,
     });
+  });
+
+  // Spec 109: metade do par é 422 na API (altura não nula exige largura não nula depois do PUT), e esta
+  // tela ainda não edita a área imprimível — ela reenvia o que o cadastro tem.
+  it('carries the printable area of the registration back, both keys together', () => {
+    const measured = printer({ useful_width_mm: 72, page_height_mm: 3000 });
+    const payload = toPayload(measured, draftOf(measured));
+
+    expect(payload.useful_width_mm).toBe(72);
+    expect(payload.page_height_mm).toBe(3000);
   });
 
   it('carries the activation as it was: the toggle has its own route', () => {

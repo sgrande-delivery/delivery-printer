@@ -10,4 +10,8 @@ export interface Printer {
   station: string | null;
   paper_width: number;
   copies: number;
+  // A área imprimível do cadastro (spec 109). Opcionais e nulos porque a resposta não é validada
+  // contra este tipo e porque "sem valor" é o estado normal: a impressora é automática.
+  useful_width_mm?: number | null;
+  page_height_mm?: number | null;
 }

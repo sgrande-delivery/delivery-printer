@@ -34,7 +34,7 @@ export function stationLabel(station: string | null): string {
   return station ? (stations[station] ?? station) : 'Sem setor';
 }
 
-// `usefulWidthMm` is the one saved on this machine for the device the registration resolves to (spec 95).
+// `usefulWidthMm` é a do CADASTRO (spec 109): o mesmo valor que a gaveta edita e que o painel mostra.
 export function detailLine(printer: ResolvedPrinter, usefulWidthMm: number | null = null): string {
   const copies = `${printer.copies} ${printer.copies === 1 ? 'cópia' : 'cópias'}`;
 
@@ -128,6 +128,12 @@ export function toPayload(printer: ResolvedPrinter, draft: PrinterDraft): Update
     copies: draft.copies,
     paper_width: draft.paperWidth,
     station: draft.station,
+    // A área imprimível volta como está no cadastro, e o par vai junto: a API cobra "altura não nula
+    // exige largura não nula" sobre o estado depois do PUT, então metade do par é 422. Quem a edita grava
+    // por `savePrinterGeometry`, que substitui estas duas chaves; aqui elas voltam como estão para que
+    // salvar nome ou setor não desfaça o ajuste que o suporte fez no painel.
+    useful_width_mm: printer.useful_width_mm ?? null,
+    page_height_mm: printer.page_height_mm ?? null,
   };
 }
 

@@ -1,7 +1,15 @@
 // Types only, so both processes can import them without pulling code across:
 // the main owns the queue, and the renderer will show its state.
 
-export type PrintJobKind = 'order-created' | 'order-dispatched' | 'board' | 'board-billing' | 'test';
+export type PrintJobKind =
+  | 'order-created'
+  | 'order-dispatched'
+  | 'board'
+  | 'board-billing'
+  // A página de teste e a de medição desta máquina, montadas no main (spec 95).
+  | 'test'
+  // O comprovante de teste renderizado pela delivery-api com a configuração vigente (spec 109).
+  | 'test-receipt';
 
 export type PrintJobStatus = 'pending' | 'printed' | 'failed';
 

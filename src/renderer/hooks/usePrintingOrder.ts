@@ -5,7 +5,11 @@ import { useMessaging } from 'renderer/providers/messaging';
 import { log } from 'renderer/services/log';
 import { enqueueReceipts, ReceiptResponse } from 'renderer/services/printQueue';
 import { buildPrintFailureNotice, printFailureReason, SERVER_FETCH_REASON } from 'renderer/helpers/printFailure';
+import { fetchTestReceipt, TEST_RECEIPT_LABEL } from 'renderer/services/testReceipt';
+import { findPrinterByDeviceName } from 'shared/printerMatch';
 import type { EnqueueSource, PrintJobKind } from 'shared/printQueue';
+import type { WindowsPrinter } from 'shared/windowsPrinter';
+import { refreshPrintersAndGeometry } from './usePrinters';
 import { useOrderSocket } from './useOrderSocket';
 
 type PrintingLayoutOptions = 'print-created' | 'print-dispatched';
@@ -21,6 +25,11 @@ const KIND: Record<PrintingLayoutOptions, PrintJobKind> = {
 const MARKED_IN_API: PrintJobKind[] = Object.values(KIND);
 
 const QUEUE_REASON = 'não foi possível guardar o comprovante na fila de impressão';
+
+// O que o relay do delivery-socket-api publica na sala do restaurante (spec 109, RF-05). O
+// `restaurant_uuid` vem no corpo porque é ele que endereça a sala; aqui só o `printer_id` é usado, e a
+// identidade do restaurante já é a da sessão que busca o comprovante.
+type TestPrintEvent = { restaurant_uuid: string; printer_id: number };
 
 export function usePrintingOrder(): void {
   const { socket, isConnected } = useOrderSocket();
@@ -86,6 +95,59 @@ export function usePrintingOrder(): void {
     [markPrinted, notify]
   );
 
+  // O comprovante de teste do painel: o evento vai para a SALA do restaurante, então todo PDV da loja o
+  // recebe, e imprimir sem conferir faria o teste da cozinha sair no balcão de outro PDV (RN-08).
+  const printTestReceipt = useCallback(
+    async (printerId: number) => {
+      // Relê /printers e espera a reprojeção do cache ANTES de buscar o HTML (RN-04): é o que faz o laço do
+      // suporte fechar num clique — ajusta a largura no painel, manda o teste, o papel já sai na largura nova.
+      await refreshPrintersAndGeometry();
+
+      let receipts: ReceiptResponse[];
+
+      try {
+        receipts = await fetchTestReceipt(printerId);
+      } catch (err) {
+        log.error('test receipt fetch failed', err, { printerId });
+        notify(TEST_RECEIPT_LABEL, null, SERVER_FETCH_REASON);
+        return;
+      }
+
+      let devices: WindowsPrinter[];
+
+      try {
+        devices = await window.electron.listPrinters();
+      } catch (err) {
+        // Sem saber quais dispositivos existem, imprimir é arriscar o papel na impressora errada: descarta.
+        log.error('test receipt discarded: windows printer list unavailable', err, { printerId });
+        return;
+      }
+
+      const unmatched = receipts.filter(receipt => !findPrinterByDeviceName(devices, receipt.device_name));
+
+      // Nem erro nem falha do operador: o teste era de um cadastro cuja impressora vive em outra máquina da
+      // loja. Nada é enfileirado e nada é avisado — e, ao contrário do comprovante de pedido, não cai para a
+      // impressora padrão do sistema (RN-08).
+      if (receipts.length === 0 || unmatched.length > 0) {
+        log.info('test receipt discarded: no matching device on this machine', {
+          printerId,
+          deviceNames: receipts.map(receipt => receipt.device_name),
+        });
+        return;
+      }
+
+      try {
+        // Sem `orderUuid` (RN-12): não há pedido para marcar nem para deduplicar, e dois testes em sequência
+        // imprimem duas vezes de propósito — é o suporte pedindo de novo.
+        await enqueueReceipts(receipts, { kind: 'test-receipt', source: 'event', label: TEST_RECEIPT_LABEL });
+      } catch (err) {
+        log.error('enqueue failed', err, { printerId });
+        notify(TEST_RECEIPT_LABEL, null, QUEUE_REASON);
+      }
+    },
+    [notify]
+  );
+
   useEffect(() => {
     socket?.on('printOrder', (order: OrderData) => {
       print(order, 'print-created', 'event');
@@ -95,11 +157,18 @@ export function usePrintingOrder(): void {
       print(order, 'print-dispatched', 'event');
     });
 
+    // No /order, e não no /admin: é onde os listeners de impressão já moram, e um segundo consumidor
+    // daquele SocketStore singleton faria o desmonte de um derrubar o socket do outro (spec 109, RN-11).
+    socket?.on('printTest', (event: TestPrintEvent) => {
+      printTestReceipt(event.printer_id);
+    });
+
     return () => {
+      socket?.off('printTest');
       socket?.off('printShipment');
       socket?.off('printOrder');
     };
-  }, [print, socket]);
+  }, [print, printTestReceipt, socket]);
 
   // O main avisa que imprimiu (isto vale para os dois layouts do pedido); a marcação é daqui
   // porque a sessão da API mora no renderer.

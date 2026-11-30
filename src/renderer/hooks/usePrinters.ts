@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { AxiosError } from 'axios';
 import { fetchPrinters } from 'renderer/services/printers';
+import { syncPrinterGeometry } from 'renderer/services/printerGeometry';
 import { log } from 'renderer/services/log';
 import type { Printer } from 'renderer/types/printer';
 import { findPrinterByDeviceName } from 'shared/printerMatch';
@@ -73,7 +74,7 @@ const store = createSharedStore<PrintersSnapshot>(initial, () => {
   // The operator fixes a name in Windows and comes back to the app: that is the moment the answer changes.
   window.addEventListener('focus', revalidate);
 
-  load();
+  refresh();
 
   return () => {
     window.removeEventListener('focus', revalidate);
@@ -82,12 +83,14 @@ const store = createSharedStore<PrintersSnapshot>(initial, () => {
   };
 });
 
-function load(): void {
+// Devolve promessa para quem precisa ESPERAR a reprojeção do cache antes de imprimir (spec 109, RF-04,
+// quarto momento). Ela nunca rejeita: a falha da leitura já virou estado da tela aqui dentro.
+function load(): Promise<void> {
   const mine = ++request;
 
   inFlight = true;
 
-  Promise.all([fetchPrinters(), listDevices()])
+  return Promise.all([fetchPrinters(), listDevices()])
     .then(([registered, devices]) => {
       if (mine !== request) {
         return;
@@ -102,6 +105,22 @@ function load(): void {
         devices,
         devicesRead: devices.length > 0,
       });
+
+      // O cache em disco é projeção desta resposta (spec 109, RN-02), e vive dentro da guarda de corrida:
+      // uma leitura velha reescrevendo o cache depois da nova poria no arquivo a geometria que a tela não
+      // mostra mais. Falhar aqui não derruba a tela: a geometria da sincronização anterior continua valendo,
+      // e o main lê o arquivo, não a rede (RN-03).
+      return syncPrinterGeometry(result.printers)
+        .then(outcome => {
+          // O backfill subiu valor local para o cadastro e não escreveu o cache: a releitura é o que faz o
+          // cache passar a vir do servidor. A guarda de uma vez por execução já virou, então não há laço.
+          if (outcome === 'backfilled') {
+            return load();
+          }
+
+          return undefined;
+        })
+        .catch((err: unknown) => log.error('sync printer geometry failed', err));
     })
     .catch((err: unknown) => {
       if (mine !== request) {
@@ -123,20 +142,35 @@ function load(): void {
     });
 }
 
+// A promessa de `load` existe para quem precisa ESPERAR a reprojeção (o comprovante de teste), e fica fora
+// da API do hook de propósito: `refresh` devolvendo thenable faz o `act(() => refresh())` dos testes virar
+// act assíncrono, e com ele o React Testing Library devolve `result.current` nulo.
+function refresh(): void {
+  void load();
+}
+
+// A releitura que o comprovante de teste espera (spec 109, RN-04): relê /printers e resolve quando o cache
+// em disco já é a projeção desta resposta, para que o teste saia na largura que o suporte acabou de ajustar
+// no painel. Sempre relê, sem a guarda de `inFlight` do `revalidate`: uma leitura que começou ANTES do
+// ajuste responderia o valor antigo, e o laço do suporte é justamente "mudei agora, manda o teste".
+export function refreshPrintersAndGeometry(): Promise<void> {
+  return load();
+}
+
 // The first load starts from the initial 'loading'; only a retry has to go back to it.
 function reload(): void {
   store.set({ ...store.get(), status: 'loading' });
-  load();
+  refresh();
 }
 
 function revalidate(): void {
   if (!inFlight) {
-    load();
+    refresh();
   }
 }
 
 export function usePrinters(): PrintersState {
   const snapshot = useSharedStore(store);
 
-  return useMemo(() => ({ ...snapshot, refresh: load, reload, revalidate }), [snapshot]);
+  return useMemo(() => ({ ...snapshot, refresh, reload, revalidate }), [snapshot]);
 }

@@ -138,7 +138,7 @@ describe('buildTestPrintPage geometry (spec 95)', () => {
     // !important: printReceipt injects `body > * { max-width: Wmm !important }` for the same print, and a
     // normal rule here would lose to it in the cascade, leaving the frame W wide plus its margin.
     expect(html).toMatch(/\.frame \{ box-sizing: border-box; max-width: calc\(72mm - 4mm\) !important; \}/);
-    expect(html).toContain('Geometria: largura útil de 72 mm, desta máquina');
+    expect(html).toContain('Geometria: largura útil de 72 mm, do cadastro');
   });
 
   // Spec 89, RN-06: the scale is the one thing that never adapts, in every mode.

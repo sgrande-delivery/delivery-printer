@@ -34,12 +34,14 @@ interface PrinterDrawerProps {
   printer: ResolvedPrinter;
   // Every device of this computer: the names the list offers. Empty when none could be read.
   devices: WindowsPrinter[];
-  // Saved on this machine for printer.resolvedDevice (spec 95): not part of the draft, saved at once.
+  // A área imprimível do cadastro (spec 109): não entra no rascunho, grava no servidor na hora.
   usefulWidthMm: number | null;
-  onUsefulWidthChange(deviceName: string, usefulWidthMm: number | null): Promise<void>;
+  onUsefulWidthChange(printer: ResolvedPrinter, usefulWidthMm: number | null): Promise<void>;
   // Idem, para a altura da página forçada (spec 101): null é automática.
   pageHeightMm: number | null;
-  onPageHeightChange(deviceName: string, pageHeightMm: number | null): Promise<void>;
+  onPageHeightChange(printer: ResolvedPrinter, pageHeightMm: number | null): Promise<void>;
+  // A largura que o cache desta máquina aplica hoje, para a seção dizer quando ela discorda do cadastro.
+  appliedUsefulWidthMm: number | null;
   onClose(): void;
   // The PUT went through but the activation did not: the list is read again, the drawer stays open.
   onChanged(): void;
@@ -74,6 +76,7 @@ const PrinterDrawer: React.FC<PrinterDrawerProps> = ({
   onUsefulWidthChange,
   pageHeightMm,
   onPageHeightChange,
+  appliedUsefulWidthMm,
   onClose,
   onChanged,
   onSaved,
@@ -331,11 +334,13 @@ const PrinterDrawer: React.FC<PrinterDrawerProps> = ({
             </div>
             <Switch label="Ativa" checked={draft.activated} onChange={activated => patch({ activated })} />
           </div>
-          {/* Follows the registration as saved, not the draft: the width belongs to the device receipts go to now. */}
+          {/* Follows the registration as saved, not the draft: what it writes goes to the record this drawer is
+              editing, and the drawer's own draft is not saved yet. */}
           <UsefulWidthSection
             printer={printer}
             usefulWidthMm={usefulWidthMm}
             pageHeightMm={pageHeightMm}
+            appliedUsefulWidthMm={appliedUsefulWidthMm}
             onChange={onUsefulWidthChange}
             onPageHeightChange={onPageHeightChange}
           />
