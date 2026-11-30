@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { PRINT_JOB_KINDS } from 'shared/printQueue';
 import type { EnqueueRequest, PrintJob, PrintJobSummary, PrintPayload } from 'shared/printQueue';
 import { KEEP_PRINTED_HTML } from 'shared/queueLimits';
 
@@ -515,6 +516,19 @@ describe('print queue worker', () => {
 
     expect(() => worker.enqueue({ ...request('a'), kind: 'nope' as never })).toThrow('invalid print job');
     expect(printQueueStore.list()).toEqual([]);
+  });
+
+  // A 3.4.0 enfileirava 'test-receipt' e o validador o recusava: o tipo tinha o kind, a lista do validador
+  // não, e o comprovante de teste morria em "invalid print job". Percorrer a lista do contrato é o que cai
+  // se um tipo novo voltar a não passar pela fila — o teste do kind inválido, acima, não pega isso.
+  it('accepts every job kind the contract declares', () => {
+    const worker = newWorker();
+
+    PRINT_JOB_KINDS.forEach(kind => {
+      expect(worker.enqueue(request(kind, { kind, orderUuid: undefined }))).toBe('enqueued');
+    });
+
+    expect(printQueueStore.list()).toHaveLength(PRINT_JOB_KINDS.length);
   });
 
   describe('toSummary', () => {

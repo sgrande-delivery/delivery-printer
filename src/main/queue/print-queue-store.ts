@@ -5,6 +5,7 @@ import { describeError } from 'shared/describeError';
 import { writeFileAtomic } from '../atomicFile';
 import { logger } from '../logger';
 import { KEEP_PRINTED_HTML, MAX_AGE_MS } from 'shared/queueLimits';
+import { PRINT_JOB_KINDS, PRINT_JOB_STATUSES } from 'shared/printQueue';
 import type { PrintJob, PrintJobKind, PrintJobStatus } from 'shared/printQueue';
 
 const QUEUE_FILE = 'print-queue.ndjson';
@@ -15,9 +16,6 @@ const QUEUE_FILE = 'print-queue.ndjson';
 // from them.
 export const MAX_JOBS = 200;
 export { MAX_AGE_MS };
-
-const KINDS: readonly PrintJobKind[] = ['order-created', 'order-dispatched', 'board', 'board-billing', 'test'];
-const STATUSES: readonly PrintJobStatus[] = ['pending', 'printed', 'failed'];
 
 function queuePath(): string {
   return path.join(app.getPath('userData'), QUEUE_FILE);
@@ -36,8 +34,8 @@ export function isPrintJob(value: unknown): value is PrintJob {
 
   return (
     typeof value.id === 'string' &&
-    KINDS.includes(value.kind as PrintJobKind) &&
-    STATUSES.includes(value.status as PrintJobStatus) &&
+    PRINT_JOB_KINDS.includes(value.kind as PrintJobKind) &&
+    PRINT_JOB_STATUSES.includes(value.status as PrintJobStatus) &&
     typeof value.attempts === 'number' &&
     typeof value.createdAt === 'number' &&
     (value.lastError === null || typeof value.lastError === 'string') &&
