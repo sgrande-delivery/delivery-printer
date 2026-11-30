@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { AxiosError } from 'axios';
 import { fetchPrinters } from 'renderer/services/printers';
+import { syncPrinterGeometry } from 'renderer/services/printerGeometry';
 import { log } from 'renderer/services/log';
 import type { Printer } from 'renderer/types/printer';
 import { findPrinterByDeviceName } from 'shared/printerMatch';
@@ -102,6 +103,20 @@ function load(): void {
         devices,
         devicesRead: devices.length > 0,
       });
+
+      // O cache em disco é projeção desta resposta (spec 109, RN-02), e vive dentro da guarda de corrida:
+      // uma leitura velha reescrevendo o cache depois da nova poria no arquivo a geometria que a tela não
+      // mostra mais. Falhar aqui não derruba a tela: a geometria da sincronização anterior continua valendo,
+      // e o main lê o arquivo, não a rede (RN-03).
+      syncPrinterGeometry(result.printers)
+        .then(outcome => {
+          // O backfill subiu valor local para o cadastro e não escreveu o cache: a releitura é o que faz o
+          // cache passar a vir do servidor. A guarda de uma vez por execução já virou, então não há laço.
+          if (outcome === 'backfilled') {
+            load();
+          }
+        })
+        .catch((err: unknown) => log.error('sync printer geometry failed', err));
     })
     .catch((err: unknown) => {
       if (mine !== request) {
