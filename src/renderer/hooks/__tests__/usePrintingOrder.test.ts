@@ -9,9 +9,14 @@ const mocks = vi.hoisted(() => ({
   handleOpen: vi.fn(),
   socket: { on: vi.fn(), off: vi.fn() },
   state: { isConnected: true },
+  refreshPrinters: vi.fn(),
+  // A ordem entre a releitura de /printers e a busca do comprovante de teste é o que a RN-04 cobra, e uma
+  // asserção por chamada não a mostraria.
+  calls: [] as string[],
 }));
 
 vi.mock('renderer/services/api', () => ({ api: { get: mocks.get, patch: mocks.patch } }));
+vi.mock('../usePrinters', () => ({ refreshPrintersAndGeometry: mocks.refreshPrinters }));
 vi.mock('renderer/providers/messaging', () => ({ useMessaging: () => ({ handleOpen: mocks.handleOpen }) }));
 vi.mock('../useOrderSocket', () => ({
   useOrderSocket: () => ({ socket: mocks.socket, isConnected: mocks.state.isConnected }),
@@ -57,7 +62,13 @@ describe('usePrintingOrder', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.state.isConnected = true;
+    mocks.calls.length = 0;
+    mocks.refreshPrinters.mockImplementation(async () => {
+      mocks.calls.push('refresh-printers');
+    });
     mocks.get.mockImplementation(async (url: string) => {
+      mocks.calls.push(url);
+
       if (url === '/orders/print/list') {
         return { data: [order] };
       }
@@ -244,6 +255,159 @@ describe('usePrintingOrder', () => {
 
     expect(mocks.handleOpen).not.toHaveBeenCalled();
     expect(window.electron.notification).not.toHaveBeenCalled();
+  });
+
+  describe('the test receipt from the panel', () => {
+    // 'Cozinha' is one of the devices the preload stub reports for this machine.
+    const event = { restaurant_uuid: 'r-1', printer_id: 7 };
+
+    beforeEach(() => {
+      mocks.state.isConnected = false;
+    });
+
+    it('reads /printers before fetching the receipt, and enqueues it with its own kind', async () => {
+      const handlers = socketHandlers();
+      renderHook(() => usePrintingOrder());
+
+      await act(async () => {
+        handlers.printTest(event);
+      });
+      await flush();
+
+      expect(mocks.calls).toEqual(['refresh-printers', '/printers/7/test-print']);
+      expect(window.electron.enqueue).toHaveBeenCalledTimes(1);
+      expect(window.electron.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: 'test-receipt',
+          source: 'event',
+          label: 'o comprovante de teste',
+          items: [
+            expect.objectContaining({
+              payload: expect.objectContaining({ content: '<p>x</p>', copies: 1, deviceName: 'Cozinha' }),
+            }),
+          ],
+        })
+      );
+      // Sem pedido: nada a marcar e nada a deduplicar (RN-12).
+      expect(vi.mocked(window.electron.enqueue).mock.calls[0][0].orderUuid).toBeUndefined();
+      expect(mocks.patch).not.toHaveBeenCalled();
+      expect(mocks.handleOpen).not.toHaveBeenCalled();
+    });
+
+    it('enqueues one job for one event after a remount, which is what the off in the cleanup buys', async () => {
+      const handlers = socketHandlers();
+      const first = renderHook(() => usePrintingOrder());
+      first.unmount();
+      renderHook(() => usePrintingOrder());
+
+      await act(async () => {
+        handlers.printTest(event);
+      });
+      await flush();
+
+      expect(mocks.socket.off).toHaveBeenCalledWith('printTest');
+      expect(window.electron.enqueue).toHaveBeenCalledTimes(1);
+    });
+
+    it('enqueues twice for two events: a test is not deduplicated', async () => {
+      const handlers = socketHandlers();
+      renderHook(() => usePrintingOrder());
+
+      await act(async () => {
+        handlers.printTest(event);
+      });
+      await act(async () => {
+        handlers.printTest(event);
+      });
+      await flush();
+
+      expect(window.electron.enqueue).toHaveBeenCalledTimes(2);
+    });
+
+    // The event reaches every PDV of the restaurant: the machine the device does not live on prints nothing,
+    // and nothing falls back to the system default printer (RN-08).
+    it('discards the event when no device of this machine matches, without warning the operator', async () => {
+      mocks.get.mockImplementation(async (url: string) => {
+        mocks.calls.push(url);
+        return { data: [{ content: '<p>x</p>', copies: 1, device_name: 'Balcão do outro PDV' }] };
+      });
+      const handlers = socketHandlers();
+      renderHook(() => usePrintingOrder());
+
+      await act(async () => {
+        handlers.printTest(event);
+      });
+      await flush();
+
+      expect(window.electron.enqueue).not.toHaveBeenCalled();
+      expect(window.electron.rawPrint).not.toHaveBeenCalled();
+      expect(mocks.handleOpen).not.toHaveBeenCalled();
+      expect(window.electron.notification).not.toHaveBeenCalled();
+      expect(window.electron.log).toHaveBeenCalledWith(
+        'info',
+        'test receipt discarded: no matching device on this machine',
+        expect.objectContaining({ printerId: 7 })
+      );
+    });
+
+    it('discards the event when this machine cannot say which devices it has', async () => {
+      vi.mocked(window.electron.listPrinters).mockRejectedValueOnce(new Error('spooler down'));
+      const handlers = socketHandlers();
+      renderHook(() => usePrintingOrder());
+
+      await act(async () => {
+        handlers.printTest(event);
+      });
+      await flush();
+
+      expect(window.electron.enqueue).not.toHaveBeenCalled();
+      expect(mocks.handleOpen).not.toHaveBeenCalled();
+    });
+
+    it('warns and enqueues nothing when the server does not answer the receipt', async () => {
+      mocks.get.mockImplementation(async (url: string) => {
+        mocks.calls.push(url);
+        throw new Error('404');
+      });
+      const handlers = socketHandlers();
+      renderHook(() => usePrintingOrder());
+
+      await act(async () => {
+        handlers.printTest(event);
+      });
+      await flush();
+
+      expect(window.electron.enqueue).not.toHaveBeenCalled();
+      expect(mocks.handleOpen).toHaveBeenCalledTimes(1);
+      expect(mocks.handleOpen.mock.calls[0][0]).toContain('o comprovante de teste');
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('warns when the queue could not keep the test receipt', async () => {
+      vi.mocked(window.electron.enqueue).mockRejectedValue(new Error('disk full'));
+      const handlers = socketHandlers();
+      renderHook(() => usePrintingOrder());
+
+      await act(async () => {
+        handlers.printTest(event);
+      });
+      await flush();
+
+      expect(mocks.handleOpen).toHaveBeenCalledTimes(1);
+      expect(mocks.handleOpen.mock.calls[0][0]).toContain('fila de impressão');
+    });
+
+    it('does not mark any order when a test receipt prints', async () => {
+      renderHook(() => usePrintingOrder());
+
+      await act(async () => {
+        lastListener(window.electron.onJobPrinted)(
+          summary({ kind: 'test-receipt', label: 'o comprovante de teste', orderUuid: undefined })
+        );
+      });
+
+      expect(mocks.patch).not.toHaveBeenCalled();
+    });
   });
 
   it('removes its listeners on unmount', () => {
