@@ -1,17 +1,27 @@
-// Types only, so both processes can import them without pulling code across:
-// the main owns the queue, and the renderer will show its state.
+// O contrato da fila, compartilhado: o main é dono dela, e o renderer mostra o estado. Fora dos tipos, só
+// entra aqui valor que os dois lados têm de ler igual — como os limites de shared/queueLimits.ts.
 
-export type PrintJobKind =
-  | 'order-created'
-  | 'order-dispatched'
-  | 'board'
-  | 'board-billing'
+// A fonte única dos tipos de trabalho: o tipo deriva desta lista, e é ela que o main valida em isPrintJob.
+// Eram duas listas, e a do validador ficou sem 'test-receipt' na 3.4.0 — todo comprovante de teste morreu
+// em "invalid print job", porque anotar `readonly PrintJobKind[]` não obriga o array a ser exaustivo.
+// Tipo novo de trabalho entra AQUI, e nada mais precisa saber.
+export const PRINT_JOB_KINDS = [
+  'order-created',
+  'order-dispatched',
+  'board',
+  'board-billing',
   // A página de teste e a de medição desta máquina, montadas no main (spec 95).
-  | 'test'
+  'test',
   // O comprovante de teste renderizado pela delivery-api com a configuração vigente (spec 109).
-  | 'test-receipt';
+  'test-receipt',
+] as const;
 
-export type PrintJobStatus = 'pending' | 'printed' | 'failed';
+export type PrintJobKind = (typeof PRINT_JOB_KINDS)[number];
+
+// Mesma razão da lista acima: o validador do main lê esta, e não uma segunda cópia dos mesmos valores.
+export const PRINT_JOB_STATUSES = ['pending', 'printed', 'failed'] as const;
+
+export type PrintJobStatus = (typeof PRINT_JOB_STATUSES)[number];
 
 // Same shape as the rawPrint channel argument: the worker hands it over as is.
 export type PrintPayload = {
