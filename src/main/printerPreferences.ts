@@ -108,6 +108,32 @@ function writeDeviceEntry(deviceName: string, mutate: (previous: JsonObject) => 
   return validDevices(devices);
 }
 
+// Substituição do mapa de dispositivos, e não merge entrada por entrada (spec 109, RN-02): o arquivo deixou
+// de ser configuração e passou a ser projeção do cadastro da delivery-api. Desligar o ajuste no painel tem de
+// apagar a entrada no PDV, e um merge deixaria para sempre a entrada que ninguém mais escreve — o comprovante
+// continuaria saindo na largura antiga sem nada no painel explicando por quê. O preço, escrito na RN-02: o
+// arquivo não é mais caminho de conserto editável à mão (spec 95, RN-13); uma edição manual vale até a
+// próxima sincronização. As chaves de raiz desconhecidas continuam preservadas, e um arquivo que existe e não
+// pôde ser lido continua recusado, como nas outras escritas.
+// Entrada fora da faixa é descartada com logger.warn, não ajustada (RN-06): valor ajustado em silêncio é
+// comprovante cortado em silêncio. Devolve o mapa que passou a valer, que é o que a tela adota.
+export function writePrinterPreferences(devices: PrinterPreferences): PrinterPreferences {
+  const read = readJsonObjectFile(preferencesPath(), SCOPE);
+
+  if (read.status === 'unreadable') {
+    throw new Error(`${SCOPE}: the file exists but could not be read; not overwriting it`);
+  }
+
+  const stored = read.status === 'ok' ? read.value : {};
+  const next = validDevices(devices, (deviceName, entry) =>
+    logger.warn(`${SCOPE}: invalid entry from the registration, it is not cached`, { deviceName, entry })
+  );
+
+  writeFileAtomic(preferencesPath(), `${JSON.stringify({ ...stored, devices: next }, null, 2)}\n`);
+
+  return next;
+}
+
 export function writePrinterUsefulWidth(deviceName: string, usefulWidthMm: number | null): PrinterPreferences {
   if (usefulWidthMm !== null && !isUsefulWidthMm(usefulWidthMm)) {
     throw new Error(`${SCOPE}: useful width out of range: ${String(usefulWidthMm)}`);

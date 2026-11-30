@@ -15,9 +15,11 @@ import {
   printerPreferenceFor,
   readPrinterPreferences,
   writePrinterPageHeight,
+  writePrinterPreferences,
   writePrinterUsefulWidth,
 } from '../printerPreferences';
 import { onSetPrinterPageHeight } from '../ipc-events/onSetPrinterPageHeight';
+import { onSetPrinterPreferences } from '../ipc-events/onSetPrinterPreferences';
 import { onSetPrinterUsefulWidth } from '../ipc-events/onSetPrinterUsefulWidth';
 import { onPrinterPreferences } from '../ipc-events/onPrinterPreferences';
 
@@ -303,6 +305,107 @@ describe('printer preferences channels', () => {
     expect(log.error).toHaveBeenCalledWith(
       'printer-preferences: could not save the useful width',
       expect.objectContaining({ deviceName: 'EPSON TM-T20', usefulWidthMm: 72 })
+    );
+  });
+});
+
+// Spec 109: o arquivo deixou de ser configuração e passou a ser projeção do cadastro da delivery-api.
+describe('printer preferences as a cache of the registration', () => {
+  beforeEach(() => {
+    electron.userData = fs.mkdtempSync(path.join(os.tmpdir(), 'printer-prefs-cache-'));
+    log.warn.mockClear();
+    log.error.mockClear();
+  });
+
+  afterEach(() => {
+    fs.rmSync(electron.userData, { recursive: true, force: true });
+  });
+
+  // RN-02: é o que um merge entrada por entrada não faria, e é por isso que a escrita substitui.
+  it('drops the device the new map does not carry, instead of keeping it as before', () => {
+    writePrinterUsefulWidth('EPSON TM-T20', 72);
+    writePrinterUsefulWidth('Cozinha', 48);
+
+    expect(writePrinterPreferences({ Cozinha: { usefulWidthMm: 48 } })).toEqual({ Cozinha: { usefulWidthMm: 48 } });
+    expect(readPrinterPreferences()).toEqual({ Cozinha: { usefulWidthMm: 48 } });
+    expect(printerPreferenceFor('EPSON TM-T20')).toBeUndefined();
+  });
+
+  it('keeps an unknown root key of the file through the replacement', () => {
+    writeRaw(JSON.stringify({ future: { keep: true }, devices: { Cozinha: { usefulWidthMm: 48 } } }));
+
+    writePrinterPreferences({ 'EPSON TM-T20': { usefulWidthMm: 72, pageHeightMm: 3000 } });
+
+    expect(readRaw()).toEqual({
+      future: { keep: true },
+      devices: { 'EPSON TM-T20': { usefulWidthMm: 72, pageHeightMm: 3000 } },
+    });
+  });
+
+  // RN-06: número ajustado em silêncio é comprovante cortado em silêncio.
+  it.each([
+    ['below the range', 39],
+    ['above the range', 999],
+    ['a fraction', 72.5],
+  ])('drops an entry with a useful width %s, warns, and writes the valid ones beside it', (_case, width) => {
+    const applied = writePrinterPreferences({
+      Bad: { usefulWidthMm: width } as never,
+      Cozinha: { usefulWidthMm: 48 },
+    });
+
+    expect(applied).toEqual({ Cozinha: { usefulWidthMm: 48 } });
+    expect(readRaw()).toEqual({ devices: { Cozinha: { usefulWidthMm: 48 } } });
+    expect(log.warn).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ deviceName: 'Bad' }));
+  });
+
+  // RN-07: sem largura a geometria não é explícita e a altura não teria efeito nenhum.
+  it('drops the whole entry when the height comes without a useful width', () => {
+    expect(writePrinterPreferences({ 'EPSON TM-T20': { pageHeightMm: 3000 } as never })).toEqual({});
+    expect(readRaw()).toEqual({ devices: {} });
+    expect(log.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses to write over a file that exists but could not be read', () => {
+    fs.mkdirSync(file());
+
+    expect(() => writePrinterPreferences({ Cozinha: { usefulWidthMm: 48 } })).toThrow('could not be read');
+    expect(fs.statSync(file()).isDirectory()).toBe(true);
+  });
+
+  // Nenhum cadastro com área imprimível: toda impressora volta a automática (RN-05).
+  it('zeroes the devices with an empty map and keeps the rest of the file', () => {
+    writeRaw(JSON.stringify({ future: { keep: true }, devices: { Cozinha: { usefulWidthMm: 48 } } }));
+
+    expect(writePrinterPreferences({})).toEqual({});
+    expect(readRaw()).toEqual({ future: { keep: true }, devices: {} });
+  });
+
+  it('saves a well-formed map through the channel and the read channel returns it', () => {
+    expect(onSetPrinterPreferences(event, { 'EPSON TM-T20': { usefulWidthMm: 72 } })).toEqual({
+      'EPSON TM-T20': { usefulWidthMm: 72 },
+    });
+    expect(onPrinterPreferences()).toEqual({ 'EPSON TM-T20': { usefulWidthMm: 72 } });
+  });
+
+  it.each([
+    ['nothing', undefined],
+    ['null', null],
+    ['an array', []],
+    ['a number', 72],
+    ['a map whose entry is not an object', { 'EPSON TM-T20': 72 }],
+  ])('refuses %s without writing, and without calling it a failed write', (_case, request) => {
+    expect(() => onSetPrinterPreferences(event, request)).toThrow('invalid printer preferences request');
+    expect(fs.existsSync(file())).toBe(false);
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it('logs and rethrows a write that failed', () => {
+    fs.mkdirSync(file());
+
+    expect(() => onSetPrinterPreferences(event, { 'EPSON TM-T20': { usefulWidthMm: 72 } })).toThrow();
+    expect(log.error).toHaveBeenCalledWith(
+      'printer-preferences: could not save the preferences from the registration',
+      expect.objectContaining({ deviceNames: ['EPSON TM-T20'] })
     );
   });
 });

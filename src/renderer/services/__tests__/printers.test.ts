@@ -41,6 +41,8 @@ describe('updatePrinter', () => {
       copies: 2,
       paper_width: 80 as const,
       station: null,
+      useful_width_mm: 72,
+      page_height_mm: null,
     };
 
     await updatePrinter(7, payload);

@@ -128,6 +128,12 @@ export function toPayload(printer: ResolvedPrinter, draft: PrinterDraft): Update
     copies: draft.copies,
     paper_width: draft.paperWidth,
     station: draft.station,
+    // A área imprimível volta como está no cadastro, e o par vai junto: a API cobra "altura não nula
+    // exige largura não nula" sobre o estado depois do PUT, então metade do par é 422. Esta tela ainda
+    // não edita a área imprimível (é a task 03); reenviar o que o cadastro tem é o que impede salvar
+    // nome ou setor de desfazer o ajuste que o suporte fez no painel.
+    useful_width_mm: printer.useful_width_mm ?? null,
+    page_height_mm: printer.page_height_mm ?? null,
   };
 }
 

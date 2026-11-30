@@ -60,6 +60,26 @@ Object.defineProperty(window, 'electron', {
     // Refuses what the main process refuses: a stub that saved 90 would let a screen look right under a value
     // the real channel rejects. Stateless: it resolves to the map holding only the device just written.
     printerPreferences: vi.fn().mockResolvedValue({}),
+    // Replaces the whole map, like the main process (spec 109, RN-02), and drops the entry it cannot vouch
+    // for instead of rejecting the call: a stub that saved 999 would let a screen look right under a value
+    // the real channel never caches.
+    setPrinterPreferences: vi.fn().mockImplementation((devices: PrinterPreferences): Promise<PrinterPreferences> => {
+      if (typeof devices !== 'object' || devices === null) {
+        return Promise.reject(new Error('invalid printer preferences request'));
+      }
+
+      const valid: PrinterPreferences = {};
+
+      for (const [deviceName, entry] of Object.entries(devices)) {
+        if (deviceName !== '' && isUsefulWidthMm(entry?.usefulWidthMm)) {
+          valid[deviceName] = isPageHeightMm(entry.pageHeightMm)
+            ? { usefulWidthMm: entry.usefulWidthMm, pageHeightMm: entry.pageHeightMm }
+            : { usefulWidthMm: entry.usefulWidthMm };
+        }
+      }
+
+      return Promise.resolve(valid);
+    }),
     setPrinterUsefulWidth: vi
       .fn()
       .mockImplementation((deviceName: string, usefulWidthMm: number | null): Promise<PrinterPreferences> => {

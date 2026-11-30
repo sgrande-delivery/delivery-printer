@@ -21,6 +21,7 @@ export const INVOKE_CHANNELS = {
   uiSidebarWidth: 'ui:sidebar-width',
   setUiSidebarWidth: 'ui:set-sidebar-width',
   printerPreferences: 'printer:preferences',
+  setPrinterPreferences: 'printer:set-preferences',
   setPrinterUsefulWidth: 'printer:set-useful-width',
   setPrinterPageHeight: 'printer:set-page-height',
   updateState: 'update:state',

@@ -119,6 +119,12 @@ const electronHandler = {
   // Every Windows device with a useful width saved on this machine, keyed by the device name. Never rejects.
   printerPreferences: (): Promise<PrinterPreferences> => ipcRenderer.invoke(INVOKE_CHANNELS.printerPreferences),
 
+  // Projects the printable area of the registrations onto this machine's cache (spec 109, RN-02): the map
+  // REPLACES the saved devices, so a device missing from it goes back to automatic. Resolves to the map that
+  // now applies, which is what the screen adopts; an entry outside the range is dropped, not written.
+  setPrinterPreferences: (devices: PrinterPreferences): Promise<PrinterPreferences> =>
+    ipcRenderer.invoke(INVOKE_CHANNELS.setPrinterPreferences, devices),
+
   // null goes back to automatic (the area the driver declares). Resolves to the whole map after the write, which
   // is what the screen adopts; rejects for a width outside 40–80, and nothing is written then.
   setPrinterUsefulWidth: (deviceName: string, usefulWidthMm: number | null): Promise<PrinterPreferences> =>

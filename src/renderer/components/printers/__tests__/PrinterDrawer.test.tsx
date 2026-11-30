@@ -336,6 +336,8 @@ describe('PrinterDrawer', () => {
         copies: 2,
         paper_width: 80,
         station: 'kitchen',
+        useful_width_mm: null,
+        page_height_mm: null,
       });
       expect(togglePrinterActive).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

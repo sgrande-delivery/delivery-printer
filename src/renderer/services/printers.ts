@@ -32,6 +32,17 @@ export interface UpdatePrinterPayload {
   // `CHECK (paper_width IN (58, 80))`. A third value is a 422, so the write type says so.
   paper_width: PaperWidth;
   station: string | null;
+  // A área imprimível do cadastro (spec 109). `null` explícito é "automática" — e **zero não é
+  // "desligado"**: zero seria uma largura de 0 mm.
+  //
+  // Estes dois campos são a exceção ao parágrafo acima: para eles, chave AUSENTE no PUT preserva o
+  // valor gravado (a API distingue ausente de `null` por reflexão no Dto), e só `null` explícito apaga.
+  // Mesmo assim os dois são obrigatórios aqui, e é de propósito: a API avalia "altura não nula exige
+  // largura não nula" sobre o estado DEPOIS do PUT (spec da delivery-api, RN-09b), então limpar só a
+  // largura num cadastro que tem altura gravada responde 422. Obrigar o par no tipo é o que faz
+  // "desligar a área imprimível" ser as duas chaves nulas no mesmo corpo, e não um 422.
+  useful_width_mm: number | null;
+  page_height_mm: number | null;
 }
 
 export async function updatePrinter(id: number, payload: UpdatePrinterPayload): Promise<void> {
