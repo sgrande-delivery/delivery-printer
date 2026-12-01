@@ -1,4 +1,4 @@
-# Spec — Tamanho da fonte por impressora na tela de impressoras
+# Spec — Tamanho da fonte por impressora e por tipo de documento na tela de impressoras
 
 **Status:** rascunho
 **Criada em:** 2026-12-01
@@ -11,7 +11,9 @@ O app do PDV já edita o tamanho da fonte — mas o **da loja**. `src/renderer/c
 
 O que falta é a fonte **por impressora**, ao lado da área imprimível que a feature #109 pôs na tela de impressoras (`src/renderer/components/printers/`, com o `UpdatePrinterPayload` de `src/renderer/services/printers.ts:25`). A loja com uma bobina de 58 na cozinha e uma de 80 no balcão já configura largura útil por impressora; a fonte continua sendo uma só para as duas, e a que cabe em 80 mm estoura em 58.
 
-A `delivery-api` passa a guardar `font_size_px` por impressora ([delivery-api#1964](https://github.com/sgrande-delivery/delivery-api/issues/1964)), com a resolução "impressora, depois loja, depois 14 px". Esta spec é a entrada disso no PDV.
+E falta um segundo corte, que é o que o pedido acrescentou: **nem todo documento daquela impressora quer o mesmo corpo**. A conta da mesa é lida pelo cliente, sentado, e quer letra grande; o comprovante de saída — entrega e retirada — é etiqueta de conferência, e letra grande ali gasta bobina e corta informação.
+
+A `delivery-api` passa a guardar três tamanhos por impressora ([delivery-api#1964](https://github.com/sgrande-delivery/delivery-api/issues/1964)) — geral, conta e saída —, com a resolução "tipo, depois impressora, depois loja, depois 14 px". Esta spec é a entrada disso no PDV.
 
 ## Objetivo
 
@@ -19,8 +21,9 @@ Na tela de impressoras do PDV, o operador escolhe o tamanho da fonte daquela imp
 
 ## Requisitos funcionais
 
-- **RF-01** — a tela de impressoras oferece o tamanho da fonte por impressora
-- **RF-02** — não escolher é "herda da loja", e a tela diz isso
+- **RF-01** — a tela de impressoras oferece o tamanho da fonte **geral** daquela impressora
+- **RF-02** — oferece também um tamanho para a **conta** e outro para os **comprovantes de saída**, cada um opcional
+- **RF-02b** — não escolher o geral é "herda da loja"; não escolher um tipo é "segue o geral desta impressora" — e a tela diz qual dos dois
 - **RF-03** — salvar grava o valor na impressora pelo `PUT` do cadastro
 - **RF-04** — limpar a escolha volta a herdar
 - **RF-05** — a tela reabre com o valor gravado
@@ -45,20 +48,26 @@ Na tela de impressoras do PDV, o operador escolhe o tamanho da fonte daquela imp
 ## Contrato consumido
 
 ```
-GET  /printers                  → cada item leva `font_size_px: number | null`
-PUT  /printers/{id}             → aceita `font_size_px: integer | null`, de 8 a 32
-       null explícito → volta a herdar o do restaurante
+GET  /printers        → cada item leva os três, `number | null`:
+                        font_size_px, bill_font_size_px, shipment_font_size_px
+PUT  /printers/{id}   → aceita os três, `integer | null`, de 8 a 32
+       null explícito → volta a herdar o nível acima
 
-no papel: impressora → fonte da loja → 14 px (resolvido na API, não aqui)
+no papel, por documento (resolvido na API, não aqui):
+  conta da mesa        → bill_font_size_px → font_size_px → loja → 14
+  entrega e retirada   → shipment_font_size_px → font_size_px → loja → 14
+  pedido, caixa, teste → font_size_px → loja → 14
 ```
 
 ## Critérios de aceitação
 
-- [ ] A tela de impressoras oferece a fonte, no conjunto de 12 a 24
-- [ ] Sem escolha, a tela diz que herda da loja
-- [ ] Escolher 18 e salvar grava, e a tela reabre em 18
-- [ ] Limpar volta a herdar
-- [ ] Salvar só o nome da impressora não apaga a fonte
+- [ ] A tela oferece os três, no conjunto de 12 a 24
+- [ ] Sem escolha no geral, a tela diz que herda da loja
+- [ ] Tipo sem escolha diz que segue o geral daquela impressora
+- [ ] Escolher 18 no geral e 20 na conta grava os dois, e a tela reabre com eles
+- [ ] Limpar um deles volta a herdar só aquele
+- [ ] Salvar só o nome da impressora não apaga nenhum dos três
+- [ ] Os rótulos nomeiam a conta da mesa e as entregas e retiradas, não os grupos técnicos
 - [ ] A tela de configuração diz que a da impressora vence
 - [ ] Nada em `resolvePrintGeometry` nem no caminho de impressão mudou
 - [ ] `npm run lint`, `npm run test` e o type-check limpos
@@ -68,6 +77,6 @@ no papel: impressora → fonte da loja → 14 px (resolvido na API, não aqui)
 
 | # | Tema | Recomendação default |
 |---|------|----------------------|
-| 1 | Onde o campo entra | **Na mesma seção da área imprimível**, na tela de impressoras, abaixo dela. É onde o operador já vai quando o papel sai errado, e é o lugar em que a #109 pôs o ajuste por impressora |
+| 1 | Onde os campos entram | **Na mesma seção da área imprimível**, na tela de impressoras, abaixo dela. É onde o operador já vai quando o papel sai errado, e é o lugar em que a #109 pôs o ajuste por impressora. O geral primeiro; os dois de tipo abaixo dele, como exceção, e só quando o geral tem escolha própria |
 | 2 | Forma do controle | **O `OptionCardGroup` que a tela de configuração já usa** para o conjunto fechado, em vez de um campo numérico. Mesma língua nas duas telas, e o operador não digita 9 |
 | 3 | Mostrar o valor herdado quando não há escolha | **Sim** — o app já tem a configuração da loja carregada (`renderer/types/restaurant.ts`), então o número está na mão sem busca nova. É o que diferencia "herda 14" de "não sei o que vai sair" |

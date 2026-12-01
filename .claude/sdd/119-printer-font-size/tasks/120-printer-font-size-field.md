@@ -1,4 +1,4 @@
-# 120 — Tamanho da fonte por impressora na tela de impressoras
+# 120 — Tamanho da fonte, geral e por tipo, na tela de impressoras
 
 **Issue:** [#120](https://github.com/sgrande-delivery/delivery-printer/issues/120)
 **Feature:** [Tamanho da fonte por impressora](../spec.md) — issue #119
@@ -8,7 +8,7 @@
 
 ## Objetivo
 
-O operador escolhe a fonte de cada impressora na tela de impressoras, ou deixa herdar a da loja sabendo que é isso que acontece.
+O operador escolhe a fonte de cada impressora e, dentro dela, uma para a conta e outra para os comprovantes de saída, com a tela dizendo o que cada vazio herda.
 
 ## Contexto
 
@@ -26,15 +26,17 @@ A constante do conjunto fechado e o rótulo `"N px"` passam a morar onde as duas
 
 ### 2. O payload
 
-`renderer/services/printers.ts` (alterado): `font_size_px: number | null` no `UpdatePrinterPayload`, com o comentário dizendo o que `null` significa, no molde do que a área imprimível deixou ali.
+`renderer/services/printers.ts` (alterado): `font_size_px`, `bill_font_size_px` e `shipment_font_size_px`, todos `number | null`, no `UpdatePrinterPayload`, com o comentário dizendo o que `null` significa em cada nível — "herda da loja" no geral, "segue o geral desta impressora" nos de tipo —, no molde do que a área imprimível deixou ali.
 
 ### 3. O controle na tela de impressoras
 
-`renderer/components/printers/` (novo componente): o `OptionCardGroup` com o conjunto, mais a opção de não escolher (herda). Quando não há escolha, o texto diz que herda da loja **e mostra o número**, que o app já tem carregado (decisão 3).
+`renderer/components/printers/` (novo componente): o `OptionCardGroup` com o conjunto para o **geral**, mais a opção de não escolher, e abaixo dele os dois de tipo como exceção — cada um com a sua opção de seguir o geral. Os dois de tipo aparecem só quando o geral tem escolha própria (decisão 1).
+
+Quando o geral não tem escolha, o texto diz que herda da loja **e mostra o número**, que o app já tem carregado (decisão 3). Os rótulos nomeiam o documento: "Conta da mesa" e "Entregas e retiradas", nunca `bill` e `shipment` — o operador não sabe que o `DispatchedOrderOnly` existe, e não precisa saber.
 
 ### 4. A ponte com o cadastro
 
-`renderer/services/printerGeometry.ts` (alterado, se necessário): o campo acompanha os da área imprimível na leitura e na escrita do cadastro. **Não** entra nas preferências locais de geometria — a fonte não é geometria de papel (RN-05).
+`renderer/services/printerGeometry.ts` (alterado, se necessário): os três acompanham os da área imprimível na leitura e na escrita do cadastro. **Não** entram nas preferências locais de geometria — a fonte não é geometria de papel (RN-05).
 
 ### 5. A frase na tela de configuração
 
@@ -44,9 +46,12 @@ A constante do conjunto fechado e o rótulo `"N px"` passam a morar onde as duas
 
 - o conjunto compartilhado devolve os mesmos valores para as duas telas (o teste que protege o refactor da mudança 1)
 - impressora sem fonte própria mostra o estado de herança, com o número da loja
-- escolher 18 monta o `PUT` com `font_size_px: 18`
-- limpar a escolha monta o `PUT` com `font_size_px: null`
-- salvar outro campo mantém a fonte no payload — o caso da RN-03
+- escolher 18 no geral monta o `PUT` com `font_size_px: 18`
+- com o geral escolhido, os dois de tipo aparecem; sem ele, não
+- escolher 20 na conta monta o `PUT` com `bill_font_size_px: 20` e `shipment_font_size_px: null`
+- limpar o geral monta o `PUT` com os três `null`
+- salvar outro campo mantém os três no payload — o caso da RN-03
+- os rótulos nomeiam os documentos, não os grupos técnicos
 - a tela de configuração mostra a frase da RN-01
 - nada em `resolvePrintGeometry` mudou — um teste de arquitetura, ou um grep no review
 
@@ -61,11 +66,13 @@ O molde dos testes de componente e de serviço é o que a #109 deixou em `src/re
 
 ## Critérios de aceitação
 
-- [ ] A tela de impressoras oferece a fonte, no conjunto de 12 a 24, com rótulo em px
-- [ ] Sem escolha, mostra que herda da loja e qual é o valor
-- [ ] 18 escolhido vai no `PUT` e volta na reabertura
-- [ ] Limpar manda `null`
-- [ ] Salvar outro campo não apaga a fonte
+- [ ] A tela oferece os três, no conjunto de 12 a 24, com rótulo em px
+- [ ] Sem escolha no geral, mostra que herda da loja e qual é o valor, e esconde os de tipo
+- [ ] Tipo sem escolha diz que segue o geral daquela impressora
+- [ ] 18 no geral e 20 na conta vão no `PUT` e voltam na reabertura
+- [ ] Limpar um deles manda `null` só naquele
+- [ ] Salvar outro campo não apaga nenhum dos três
+- [ ] Os rótulos nomeiam a conta da mesa e as entregas e retiradas
 - [ ] A tela de configuração diz que a da impressora vence
 - [ ] O conjunto é lido de um lugar só pelas duas telas
 - [ ] Nada no caminho de impressão mudou
