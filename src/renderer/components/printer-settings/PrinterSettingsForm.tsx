@@ -203,7 +203,14 @@ const PrinterSettingsForm: React.FC<PrinterSettingsFormProps> = ({ settings, onS
               onChange={next => handleEnum('font_family', next)}
             />
           </div>
-          {renderStep('font_size', 'Tamanho da fonte', 'Em pixels', 64)}
+          {/* Impressora com tamanho próprio no cadastro dela ignora este valor (spec 119, RN-01): sem dizer
+              isto, o operador muda aqui, o papel não muda, e o chamado que chega é "o app não salva". */}
+          {renderStep(
+            'font_size',
+            'Tamanho da fonte',
+            'Em pixels. Impressora com tamanho próprio no cadastro ignora este valor',
+            64
+          )}
           {renderStep('margin_size', 'Margem', marginHint(noMargin), 64, noMargin)}
           <SettingsRow label="Sem margem" hint="Usa toda a largura da bobina" last>
             <Switch

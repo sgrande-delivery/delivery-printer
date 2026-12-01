@@ -337,6 +337,9 @@ describe('PrinterDrawer', () => {
         station: 'kitchen',
         useful_width_mm: null,
         page_height_mm: null,
+        font_size_px: null,
+        bill_font_size_px: null,
+        shipment_font_size_px: null,
       });
       expect(togglePrinterActive).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -684,6 +687,9 @@ describe('PrinterDrawer', () => {
           station: 'kitchen',
           useful_width_mm: 72,
           page_height_mm: null,
+          font_size_px: null,
+          bill_font_size_px: null,
+          shipment_font_size_px: null,
         })
       );
       // O disco só recebe a projeção da sincronização — o mapa inteiro, vazio enquanto nenhum cadastro tem
