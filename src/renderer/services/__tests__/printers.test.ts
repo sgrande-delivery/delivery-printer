@@ -43,6 +43,9 @@ describe('updatePrinter', () => {
       station: null,
       useful_width_mm: 72,
       page_height_mm: null,
+      font_size_px: 16,
+      bill_font_size_px: 20,
+      shipment_font_size_px: null,
     };
 
     await updatePrinter(7, payload);

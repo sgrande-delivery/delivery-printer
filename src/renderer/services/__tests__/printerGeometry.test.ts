@@ -124,6 +124,9 @@ describe('savePrinterGeometry', () => {
       station: 'bar',
       useful_width_mm: 72,
       page_height_mm: 3000,
+      font_size_px: null,
+      bill_font_size_px: null,
+      shipment_font_size_px: null,
     });
   });
 
@@ -271,6 +274,9 @@ describe('syncPrinterGeometry', () => {
         station: 'bar',
         useful_width_mm: 72,
         page_height_mm: 600,
+        font_size_px: null,
+        bill_font_size_px: null,
+        shipment_font_size_px: null,
       });
       // Escrever a projeção aqui apagaria do arquivo justamente a largura que o backfill está salvando.
       expect(window.electron.setPrinterPreferences).not.toHaveBeenCalled();

@@ -61,6 +61,24 @@ export async function savePrinterGeometry(
   });
 }
 
+// A escrita da fonte no cadastro (spec 119). Manda o registro inteiro pela mesma razão do
+// `savePrinterGeometry`, e as três chaves vão juntas: desligar o tamanho geral desliga as exceções, porque
+// exceção sobre uma impressora que não define tamanho nenhum herdaria da loja no papel e continuaria
+// preenchida na tela, dizendo o que não acontece.
+export async function savePrinterFontSizes(
+  printer: ResolvedPrinter,
+  fontSizePx: number | null,
+  billFontSizePx: number | null,
+  shipmentFontSizePx: number | null
+): Promise<void> {
+  await updatePrinter(printer.id, {
+    ...toPayload(printer, draftOf(printer)),
+    font_size_px: fontSizePx,
+    bill_font_size_px: fontSizePx === null ? null : billFontSizePx,
+    shipment_font_size_px: fontSizePx === null ? null : shipmentFontSizePx,
+  });
+}
+
 export interface BackfillCandidate {
   printer: ResolvedPrinter;
   deviceName: string;

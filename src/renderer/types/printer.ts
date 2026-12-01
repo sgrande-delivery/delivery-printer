@@ -14,4 +14,9 @@ export interface Printer {
   // contra este tipo e porque "sem valor" é o estado normal: a impressora é automática.
   useful_width_mm?: number | null;
   page_height_mm?: number | null;
+  // O tamanho da fonte do cadastro, e as duas exceções por tipo de documento (spec 119). Mesma razão de
+  // serem opcionais e nulos: "sem valor" é o estado normal — a impressora segue o tamanho da loja.
+  font_size_px?: number | null;
+  bill_font_size_px?: number | null;
+  shipment_font_size_px?: number | null;
 }

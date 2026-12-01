@@ -3,8 +3,9 @@ import Icon from 'renderer/base/Icon';
 import { usePrinterPreferences } from 'renderer/hooks/usePrinterPreferences';
 import { usePrinters } from 'renderer/hooks/usePrinters';
 import type { ResolvedPrinter } from 'renderer/hooks/usePrinters';
+import { useAuth } from 'renderer/providers/auth';
 import { useMessaging } from 'renderer/providers/messaging';
-import { savePrinterGeometry } from 'renderer/services/printerGeometry';
+import { savePrinterFontSizes, savePrinterGeometry } from 'renderer/services/printerGeometry';
 import { findPrinterPreference, isPageHeightMm, isUsefulWidthMm } from 'shared/printerGeometry';
 import PrinterDrawer from './PrinterDrawer';
 import PrinterList from './PrinterList';
@@ -16,6 +17,11 @@ import styles from './Printers.module.css';
 const Printers: React.FC = () => {
   const { status, printers, devices, devicesRead, refresh, reload, revalidate } = usePrinters();
   const { handleOpen } = useMessaging();
+  // O tamanho da loja já veio no `/users/me`, dentro de `restaurant.printer_settings`: o estado herdado diz o
+  // número sem requisição nova.
+  const { restaurant } = useAuth();
+  const restaurantFontSizePx =
+    typeof restaurant?.printer_settings?.font_size === 'number' ? restaurant.printer_settings.font_size : null;
   const [editingId, setEditingId] = useState<number | null>(null);
   const editing = printers.find(printer => printer.id === editingId) ?? null;
   // A leitura do cache desta máquina, só para dizer o que está EM VIGOR aqui: a área imprimível é do cadastro
@@ -42,6 +48,18 @@ const Printers: React.FC = () => {
 
   async function savePageHeight(printer: ResolvedPrinter, pageHeightMm: number | null): Promise<void> {
     await savePrinterGeometry(printer, usefulWidthFor(printer), pageHeightMm);
+    refresh();
+  }
+
+  // As três chaves da fonte vão juntas no mesmo PUT, pela mesma razão do par de geometria: desligar o geral
+  // desliga as exceções, e metade do estado gravado seria uma tela dizendo o que não acontece.
+  async function saveFontSizes(
+    printer: ResolvedPrinter,
+    fontSizePx: number | null,
+    billFontSizePx: number | null,
+    shipmentFontSizePx: number | null
+  ): Promise<void> {
+    await savePrinterFontSizes(printer, fontSizePx, billFontSizePx, shipmentFontSizePx);
     refresh();
   }
 
@@ -107,6 +125,11 @@ const Printers: React.FC = () => {
           onUsefulWidthChange={saveUsefulWidth}
           pageHeightMm={pageHeightFor(editing)}
           onPageHeightChange={savePageHeight}
+          fontSizePx={editing.font_size_px ?? null}
+          billFontSizePx={editing.bill_font_size_px ?? null}
+          shipmentFontSizePx={editing.shipment_font_size_px ?? null}
+          restaurantFontSizePx={restaurantFontSizePx}
+          onFontSizesChange={saveFontSizes}
           appliedUsefulWidthMm={appliedUsefulWidthFor(editing)}
           onClose={() => setEditingId(null)}
           onChanged={refresh}

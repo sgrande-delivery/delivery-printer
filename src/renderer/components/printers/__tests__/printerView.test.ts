@@ -148,6 +148,9 @@ describe('toPayload', () => {
       station: 'kitchen',
       useful_width_mm: null,
       page_height_mm: null,
+      font_size_px: null,
+      bill_font_size_px: null,
+      shipment_font_size_px: null,
     });
   });
 

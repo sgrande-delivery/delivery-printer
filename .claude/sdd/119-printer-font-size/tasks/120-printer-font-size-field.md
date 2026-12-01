@@ -4,7 +4,7 @@
 **Feature:** [Tamanho da fonte por impressora](../spec.md) — issue #119
 **Tipo:** enhancement
 **Depende de:** —
-**Status:** pendente
+**Status:** executada
 
 ## Objetivo
 

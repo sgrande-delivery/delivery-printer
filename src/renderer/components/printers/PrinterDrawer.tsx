@@ -27,6 +27,7 @@ import {
   toPayload,
   type PrinterDraft,
 } from './printerView';
+import FontSizeSection from './FontSizeSection';
 import UsefulWidthSection from './UsefulWidthSection';
 import styles from './PrinterDrawer.module.css';
 
@@ -40,6 +41,17 @@ interface PrinterDrawerProps {
   // Idem, para a altura da página forçada (spec 101): null é automática.
   pageHeightMm: number | null;
   onPageHeightChange(printer: ResolvedPrinter, pageHeightMm: number | null): Promise<void>;
+  // Os três da fonte, do cadastro (spec 119), e o da loja para o estado herdado.
+  fontSizePx: number | null;
+  billFontSizePx: number | null;
+  shipmentFontSizePx: number | null;
+  restaurantFontSizePx: number | null;
+  onFontSizesChange(
+    printer: ResolvedPrinter,
+    fontSizePx: number | null,
+    billFontSizePx: number | null,
+    shipmentFontSizePx: number | null
+  ): Promise<void>;
   // A largura que o cache desta máquina aplica hoje, para a seção dizer quando ela discorda do cadastro.
   appliedUsefulWidthMm: number | null;
   onClose(): void;
@@ -76,6 +88,11 @@ const PrinterDrawer: React.FC<PrinterDrawerProps> = ({
   onUsefulWidthChange,
   pageHeightMm,
   onPageHeightChange,
+  fontSizePx,
+  billFontSizePx,
+  shipmentFontSizePx,
+  restaurantFontSizePx,
+  onFontSizesChange,
   appliedUsefulWidthMm,
   onClose,
   onChanged,
@@ -343,6 +360,14 @@ const PrinterDrawer: React.FC<PrinterDrawerProps> = ({
             appliedUsefulWidthMm={appliedUsefulWidthMm}
             onChange={onUsefulWidthChange}
             onPageHeightChange={onPageHeightChange}
+          />
+          <FontSizeSection
+            printer={printer}
+            fontSizePx={fontSizePx}
+            billFontSizePx={billFontSizePx}
+            shipmentFontSizePx={shipmentFontSizePx}
+            restaurantFontSizePx={restaurantFontSizePx}
+            onChange={onFontSizesChange}
           />
           {error && (
             <p className={styles.error} role="alert">

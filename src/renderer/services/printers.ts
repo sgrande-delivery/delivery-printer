@@ -43,6 +43,13 @@ export interface UpdatePrinterPayload {
   // "desligar a área imprimível" ser as duas chaves nulas no mesmo corpo, e não um 422.
   useful_width_mm: number | null;
   page_height_mm: number | null;
+  // A fonte do cadastro e as duas exceções por tipo (spec 119). Valem a mesma regra dos dois campos acima:
+  // chave AUSENTE preserva o valor gravado e só `null` explícito apaga. Mesmo assim os três são obrigatórios
+  // aqui, pela mesma razão — o payload é o registro inteiro, e deixar um de fora é escolher calado o que
+  // acontece com ele. `null` no geral é "herda da loja"; `null` num tipo é "segue o geral desta impressora".
+  font_size_px: number | null;
+  bill_font_size_px: number | null;
+  shipment_font_size_px: number | null;
 }
 
 export async function updatePrinter(id: number, payload: UpdatePrinterPayload): Promise<void> {

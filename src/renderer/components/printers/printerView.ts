@@ -134,6 +134,11 @@ export function toPayload(printer: ResolvedPrinter, draft: PrinterDraft): Update
     // salvar nome ou setor não desfaça o ajuste que o suporte fez no painel.
     useful_width_mm: printer.useful_width_mm ?? null,
     page_height_mm: printer.page_height_mm ?? null,
+    // Pela mesma razão das duas acima: quem edita a fonte grava por `savePrinterFontSizes`, que substitui
+    // estas três chaves; aqui elas voltam como estão para que salvar nome ou setor não desfaça o ajuste.
+    font_size_px: printer.font_size_px ?? null,
+    bill_font_size_px: printer.bill_font_size_px ?? null,
+    shipment_font_size_px: printer.shipment_font_size_px ?? null,
   };
 }
 

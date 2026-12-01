@@ -1,0 +1,33 @@
+/* Os mesmos valores da seção de área imprimível, declarados aqui para a seção não importar o módulo de outro
+   componente. A regra de topo a separa da seção acima dela. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.label {
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold);
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rowText {
+  flex: 1;
+  line-height: 1.4;
+}
