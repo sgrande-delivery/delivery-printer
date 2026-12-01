@@ -1,0 +1,73 @@
+# Spec — Tamanho da fonte por impressora na tela de impressoras
+
+**Status:** rascunho
+**Criada em:** 2026-12-01
+**Escopo:** cross-repo
+**Issue:** [#119](https://github.com/sgrande-delivery/delivery-printer/issues/119)
+
+## Contexto
+
+O app do PDV já edita o tamanho da fonte — mas o **da loja**. `src/renderer/components/printer-settings/printerSettingsModel.ts` tem `font_size` num conjunto fechado de 12 a 24 px, gravado pelo `PUT /printerSettings`, e o comentário do `CLOSED_SETS` explica por que o conjunto é fechado: *"a `delivery-api` não valida nada no `PUT /printerSettings` (sem `FormRequest`; o caso de uso grava as chaves que chegarem), então estes conjuntos são a única guarda contra fonte 0 (comprovante em branco) e 0 cópias (sem comprovante)"*.
+
+O que falta é a fonte **por impressora**, ao lado da área imprimível que a feature #109 pôs na tela de impressoras (`src/renderer/components/printers/`, com o `UpdatePrinterPayload` de `src/renderer/services/printers.ts:25`). A loja com uma bobina de 58 na cozinha e uma de 80 no balcão já configura largura útil por impressora; a fonte continua sendo uma só para as duas, e a que cabe em 80 mm estoura em 58.
+
+A `delivery-api` passa a guardar `font_size_px` por impressora ([delivery-api#1964](https://github.com/sgrande-delivery/delivery-api/issues/1964)), com a resolução "impressora, depois loja, depois 14 px". Esta spec é a entrada disso no PDV.
+
+## Objetivo
+
+Na tela de impressoras do PDV, o operador escolhe o tamanho da fonte daquela impressora, ou deixa herdar o da loja sabendo pela tela que é isso que acontece.
+
+## Requisitos funcionais
+
+- **RF-01** — a tela de impressoras oferece o tamanho da fonte por impressora
+- **RF-02** — não escolher é "herda da loja", e a tela diz isso
+- **RF-03** — salvar grava o valor na impressora pelo `PUT` do cadastro
+- **RF-04** — limpar a escolha volta a herdar
+- **RF-05** — a tela reabre com o valor gravado
+- **RF-06** — salvar outro campo da impressora **não** apaga a fonte
+- **RF-07** — a tela de configuração passa a dizer que a fonte da impressora vence a da loja
+
+## Regras de negócio
+
+- **RN-01 — o ajuste passa a existir em duas telas deste app, e isso é o maior risco da frente.** A tela de configuração continua com a fonte **da loja**; a de impressoras passa a ter a **da impressora**, que vence. Sem dizer isso nas duas, o operador muda a da configuração, o papel não muda, e o chamado que chega é "o app não salva" — não "a fonte está errada".
+- **RN-02 — o conjunto fechado continua sendo a forma certa de oferecer.** Para a fonte da loja ele é a **única** guarda, porque a rota não valida; para a da impressora a API valida de 8 a 32, e o conjunto deixa de ser a única defesa — mas segue sendo o que impede o operador de digitar um número que ninguém conferiu no papel. O mesmo conjunto de 12 a 24, para as duas telas falarem a mesma língua.
+- **RN-03 — o `PUT` manda o registro inteiro, então o campo entra no payload tipado.** `UpdatePrinterPayload` (`services/printers.ts:25`) é o que o app envia; campo que não está nele é campo que o salvamento de qualquer outro apaga na API. Os dois campos da área imprimível entraram ali como **obrigatórios** na #109, e o comentário deles registra que `null` explícito é "automática" e que **zero não é desligado**. A fonte segue a mesma regra: `null` é "herda", zero não existe.
+- **RN-04 — a atualização do app só chega ao PDV quando o operador fecha pela bandeja.** É a regra que a #109 pagou, e ela decide a ordem de deploy: a API **primeiro**, sempre. Uma versão do app que mande `font_size_px` para uma API sem a coluna faz o operador escolher, ver "salvo" e o papel não mudar — exatamente o sintoma que a RN-01 tenta evitar na tela, chegando pela porta do deploy.
+- **RN-05 — o app não decide fonte nenhuma na impressão.** O HTML do comprovante chega pronto da API, com o `font-size` já resolvido. Esta frente é só **configuração**: nada em `resolvePrintGeometry` ou no caminho de impressão muda. Se alguém precisar mexer ali, a premissa desta spec está errada e é hora de parar.
+
+## Fora do escopo
+
+- A fonte **da loja**, na tela de configuração: continua onde está, ganhando só a frase da RN-01
+- Família de fonte, margem, modelo de documento e cópias por impressora
+- Qualquer coisa no caminho de impressão (RN-05)
+- A tela do painel: é a [delivery-admin#1413](https://github.com/sgrande-delivery/delivery-admin/issues/1413)
+
+## Contrato consumido
+
+```
+GET  /printers                  → cada item leva `font_size_px: number | null`
+PUT  /printers/{id}             → aceita `font_size_px: integer | null`, de 8 a 32
+       null explícito → volta a herdar o do restaurante
+
+no papel: impressora → fonte da loja → 14 px (resolvido na API, não aqui)
+```
+
+## Critérios de aceitação
+
+- [ ] A tela de impressoras oferece a fonte, no conjunto de 12 a 24
+- [ ] Sem escolha, a tela diz que herda da loja
+- [ ] Escolher 18 e salvar grava, e a tela reabre em 18
+- [ ] Limpar volta a herdar
+- [ ] Salvar só o nome da impressora não apaga a fonte
+- [ ] A tela de configuração diz que a da impressora vence
+- [ ] Nada em `resolvePrintGeometry` nem no caminho de impressão mudou
+- [ ] `npm run lint`, `npm run test` e o type-check limpos
+- [ ] Conferido com o app rodando, nas duas telas
+
+## Decisões pendentes
+
+| # | Tema | Recomendação default |
+|---|------|----------------------|
+| 1 | Onde o campo entra | **Na mesma seção da área imprimível**, na tela de impressoras, abaixo dela. É onde o operador já vai quando o papel sai errado, e é o lugar em que a #109 pôs o ajuste por impressora |
+| 2 | Forma do controle | **O `OptionCardGroup` que a tela de configuração já usa** para o conjunto fechado, em vez de um campo numérico. Mesma língua nas duas telas, e o operador não digita 9 |
+| 3 | Mostrar o valor herdado quando não há escolha | **Sim** — o app já tem a configuração da loja carregada (`renderer/types/restaurant.ts`), então o número está na mão sem busca nova. É o que diferencia "herda 14" de "não sei o que vai sair" |
