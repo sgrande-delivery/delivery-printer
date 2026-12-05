@@ -1,6 +1,6 @@
 # Spec — Pedido não fica parado quando a API falha ao entregar o comprovante
 
-**Status:** rascunho
+**Status:** entregue
 **Criada em:** 2026-12-05
 **Escopo:** renderer
 **Issue:** [#126](https://github.com/sgrande-delivery/delivery-printer/issues/126)

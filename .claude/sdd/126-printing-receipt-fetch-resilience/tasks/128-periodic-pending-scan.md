@@ -5,7 +5,7 @@
 **Tipo:** fix (confiabilidade)
 **Processo:** renderer
 **Depende de:** 01 (#127)
-**Status:** executada
+**Status:** shipped
 
 ## Branch
 
