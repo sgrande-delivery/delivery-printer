@@ -31,7 +31,7 @@ varredura ──┘     └─ já em curso? junta-se     └─ ok ─▶ enque
 
 | # | Task | Issue | Arquivo | Depende de | Status |
 |---|------|-------|---------|------------|--------|
-| 01 | Busca do comprovante com nova tentativa e espera crescente em erro transitório | [#127](https://github.com/sgrande-delivery/delivery-printer/issues/127) | [127-receipt-fetch-retry.md](./tasks/127-receipt-fetch-retry.md) | — | pendente |
+| 01 | Busca do comprovante com nova tentativa e espera crescente em erro transitório | [#127](https://github.com/sgrande-delivery/delivery-printer/issues/127) | [127-receipt-fetch-retry.md](./tasks/127-receipt-fetch-retry.md) | — | executada |
 | 02 | Varredura periódica de pedidos pendentes enquanto conectado | [#128](https://github.com/sgrande-delivery/delivery-printer/issues/128) | [128-periodic-pending-scan.md](./tasks/128-periodic-pending-scan.md) | 01 | pendente |
 
 Status: `a especificar` → `pendente` → `executada` → `shipped`.

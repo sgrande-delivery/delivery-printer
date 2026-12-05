@@ -5,7 +5,7 @@
 **Tipo:** fix (confiabilidade)
 **Processo:** renderer
 **Depende de:** —
-**Status:** pendente
+**Status:** executada
 
 ## Branch
 
@@ -52,3 +52,14 @@
 
 - [ ] Os testes acima passam, e caem com a junção de buscas removida.
 - [ ] `npm run typecheck`, `npm run lint` e `npm test` verdes no commit.
+
+## Implementação
+
+- `src/renderer/services/receiptFetch.ts` (novo) e `src/renderer/hooks/usePrintingOrder.ts`, como descrito em "Mudanças".
+- A junção de buscas devolve a **promessa em curso** a quem chega depois, então a varredura que se junta espera o fim da busca do evento (`Promise.all` da varredura continua aguardando tudo).
+
+### Testes
+
+- `src/renderer/services/__tests__/receiptFetch.test.ts` (novo): 19 casos.
+- `src/renderer/hooks/__tests__/usePrintingOrder.test.ts`: 7 casos novos no bloco *fetching the receipt again when the API fails for a moment*. O teste antigo *warns when the receipt does not come from the server* continua passando sem mudança: ele lança `Error` simples, que não é erro de HTTP e por isso não se repete.
+- Mutação: com a junção desligada (`if (false && running)`), os dois testes de evento + varredura caem; sem a promoção do `source`, cai o *an event joining a scan in progress is enqueued as an event*.

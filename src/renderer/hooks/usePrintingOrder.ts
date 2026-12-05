@@ -3,9 +3,11 @@ import { OrderData } from 'renderer/types/order';
 import { api } from 'renderer/services/api';
 import { useMessaging } from 'renderer/providers/messaging';
 import { log } from 'renderer/services/log';
+import { fetchWithRetry, RECEIPT_RETRY_DELAYS_MS } from 'renderer/services/receiptFetch';
 import { enqueueReceipts, ReceiptResponse } from 'renderer/services/printQueue';
 import { buildPrintFailureNotice, printFailureReason, SERVER_FETCH_REASON } from 'renderer/helpers/printFailure';
 import { fetchTestReceipt, TEST_RECEIPT_LABEL } from 'renderer/services/testReceipt';
+import { describeError } from 'shared/describeError';
 import { findPrinterByDeviceName } from 'shared/printerMatch';
 import type { EnqueueSource, PrintJobKind } from 'shared/printQueue';
 import type { WindowsPrinter } from 'shared/windowsPrinter';
@@ -30,6 +32,10 @@ const QUEUE_REASON = 'não foi possível guardar o comprovante na fila de impres
 // `restaurant_uuid` vem no corpo porque é ele que endereça a sala; aqui só o `printer_id` é usado, e a
 // identidade do restaurante já é a da sessão que busca o comprovante.
 type TestPrintEvent = { restaurant_uuid: string; printer_id: number };
+
+// Uma busca de comprovante em curso, com as tentativas. O `source` é mutável porque um evento que se junta
+// a uma varredura em curso é o painel pedindo, e o enfileiramento precisa sair como `event` (ver `print`).
+type ReceiptFetch = { source: EnqueueSource; promise: Promise<void> };
 
 export function usePrintingOrder(): void {
   const { socket, isConnected } = useOrderSocket();
@@ -63,24 +69,69 @@ export function usePrintingOrder(): void {
     }
   }, []);
 
-  const print = useCallback(
-    async (order: Pick<OrderData, 'uuid' | 'sequence'>, layout: PrintingLayoutOptions, source: EnqueueSource) => {
+  // Busca em curso por pedido + layout: o mesmo pedido chega pelo evento e pela varredura, e durante as
+  // tentativas os dois caminhos não podem abrir duas buscas — o segundo espera o primeiro.
+  const fetchesRef = useRef(new Map<string, ReceiptFetch>());
+
+  // Desmontar (logout) interrompe as esperas entre tentativas: sem sessão, a próxima tentativa só daria 401.
+  const abortRef = useRef(new AbortController());
+
+  useEffect(() => {
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    return () => controller.abort();
+  }, []);
+
+  const fetchAndEnqueue = useCallback(
+    async (order: Pick<OrderData, 'uuid' | 'sequence'>, layout: PrintingLayoutOptions, work: ReceiptFetch) => {
       const { uuid, sequence } = order;
       const label = `o pedido #${sequence}`;
+      const context = { orderUuid: uuid, sequence, layout };
 
-      let receipts: ReceiptResponse[];
+      const fetched = await fetchWithRetry(
+        async () => (await api.get<ReceiptResponse[]>(`orders/${uuid}/${layout}`)).data,
+        {
+          delays: RECEIPT_RETRY_DELAYS_MS,
+          signal: abortRef.current.signal,
+          onRetry: (err, attempt, delayMs) =>
+            log.warn('receipt fetch failed, retrying', {
+              ...context,
+              attempt,
+              maxAttempts: RECEIPT_RETRY_DELAYS_MS.length + 1,
+              retryInMs: delayMs,
+              error: describeError(err),
+            }),
+        }
+      );
 
-      try {
-        const response = await api.get<ReceiptResponse[]>(`orders/${uuid}/${layout}`);
-        receipts = response.data;
-      } catch (err) {
-        log.error('print failed before reaching the printer', err, { orderUuid: uuid, sequence, layout });
+      if (!fetched.ok) {
+        if (fetched.aborted) {
+          log.info('receipt fetch abandoned: printing stopped', { ...context, attempts: fetched.attempts });
+          return;
+        }
+
+        log.error('print failed before reaching the printer', fetched.error, {
+          ...context,
+          attempts: fetched.attempts,
+        });
         notify(label, null, SERVER_FETCH_REASON);
         return;
       }
 
+      if (fetched.attempts > 1) {
+        log.info('receipt fetched after retrying', { ...context, attempts: fetched.attempts });
+      }
+
+      const receipts = fetched.value;
+
       try {
-        const result = await enqueueReceipts(receipts, { kind: KIND[layout], source, orderUuid: uuid, label });
+        const result = await enqueueReceipts(receipts, {
+          kind: KIND[layout],
+          source: work.source,
+          orderUuid: uuid,
+          label,
+        });
 
         // Só a varredura recebe isto: já saiu antes (talvez antes de um restart) e só a
         // marcação ficou pendente. Não reimprime, e a marcação é o que se repete.
@@ -88,11 +139,41 @@ export function usePrintingOrder(): void {
           await markPrinted(uuid, label);
         }
       } catch (err) {
-        log.error('enqueue failed', err, { orderUuid: uuid, sequence, layout });
+        log.error('enqueue failed', err, context);
         notify(label, null, QUEUE_REASON);
       }
     },
     [markPrinted, notify]
+  );
+
+  const print = useCallback(
+    (order: Pick<OrderData, 'uuid' | 'sequence'>, layout: PrintingLayoutOptions, source: EnqueueSource) => {
+      const key = `${order.uuid}:${layout}`;
+      const running = fetchesRef.current.get(key);
+
+      if (running) {
+        // A varredura que encontra a busca do evento não muda nada; o evento que encontra a da varredura é o
+        // painel pedindo, e a fila só deixa o `event` passar por cima de um irmão já impresso.
+        if (source === 'event') {
+          running.source = 'event';
+        }
+
+        log.info('receipt fetch already in progress, joined', {
+          orderUuid: order.uuid,
+          sequence: order.sequence,
+          layout,
+          source,
+        });
+        return running.promise;
+      }
+
+      const work: ReceiptFetch = { source, promise: Promise.resolve() };
+      fetchesRef.current.set(key, work);
+      work.promise = fetchAndEnqueue(order, layout, work).finally(() => fetchesRef.current.delete(key));
+
+      return work.promise;
+    },
+    [fetchAndEnqueue]
   );
 
   // O comprovante de teste do painel: o evento vai para a SALA do restaurante, então todo PDV da loja o
