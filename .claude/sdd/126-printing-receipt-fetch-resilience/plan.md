@@ -32,7 +32,7 @@ varredura ──┘     └─ já em curso? junta-se     └─ ok ─▶ enque
 | # | Task | Issue | Arquivo | Depende de | Status |
 |---|------|-------|---------|------------|--------|
 | 01 | Busca do comprovante com nova tentativa e espera crescente em erro transitório | [#127](https://github.com/sgrande-delivery/delivery-printer/issues/127) | [127-receipt-fetch-retry.md](./tasks/127-receipt-fetch-retry.md) | — | executada |
-| 02 | Varredura periódica de pedidos pendentes enquanto conectado | [#128](https://github.com/sgrande-delivery/delivery-printer/issues/128) | [128-periodic-pending-scan.md](./tasks/128-periodic-pending-scan.md) | 01 | pendente |
+| 02 | Varredura periódica de pedidos pendentes enquanto conectado | [#128](https://github.com/sgrande-delivery/delivery-printer/issues/128) | [128-periodic-pending-scan.md](./tasks/128-periodic-pending-scan.md) | 01 | executada |
 
 Status: `a especificar` → `pendente` → `executada` → `shipped`.
 
@@ -48,3 +48,8 @@ Status: `a especificar` → `pendente` → `executada` → `shipped`.
 ## Verificação da entrega
 
 `npm run typecheck`, `npm run lint` e `npm test`. Os testes do hook usam relógio falso para as esperas e para o intervalo da varredura. Não há canal IPC nem empacotamento envolvidos. Verificação manual, se o revisor quiser: `npm run dev` contra uma API local com `print-created` devolvendo 404 nas primeiras chamadas, e o log do app (`Exportar logs`) mostrando as linhas `receipt fetch failed, retrying`.
+
+## Aprendizados que valem para as próximas tasks
+
+- **Teste de hook com relógio falso não usa `waitFor`.** O `waitFor` do Testing Library só reconhece o relógio falso do Jest; com `vi.useFakeTimers()` ele espera por um tempo que não anda. O padrão daqui é `act(async () => { await vi.advanceTimersByTimeAsync(ms) })` (helper `advance` em `usePrintingOrder.test.ts`), que avança o relógio e drena as promessas do caminho.
+- **Toda repetição periódica precisa perguntar o que ela faz com o aviso.** A varredura a cada 90 s transformou dois avisos que eram raros (busca que falhou, marcação que falhou) em avisos a cada intervalo; os dois passaram a sair uma vez por pedido.

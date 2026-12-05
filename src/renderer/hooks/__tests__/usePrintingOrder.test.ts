@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrintJobSummary } from 'shared/printQueue';
-import { usePrintingOrder } from '../usePrintingOrder';
+import { PENDING_SCAN_INTERVAL_MS, usePrintingOrder } from '../usePrintingOrder';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -466,6 +466,127 @@ describe('usePrintingOrder', () => {
       expect(receiptCalls()).toBe(1);
       expect(mocks.handleOpen).not.toHaveBeenCalled();
       expect(window.electron.notification).not.toHaveBeenCalled();
+    });
+  });
+
+  // Spec 126: a varredura só rodava na reconexão, e o pedido cuja busca falhou ficava preso enquanto o socket
+  // não caísse.
+  describe('the periodic scan of pending orders', () => {
+    const LIST_URL = '/orders/print/list';
+    const listCalls = (): number => mocks.get.mock.calls.filter(([url]) => url === LIST_URL).length;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('scans on connection and again at every interval while connected', async () => {
+      renderHook(() => usePrintingOrder());
+      await advance(0);
+
+      expect(listCalls()).toBe(1);
+
+      await advance(PENDING_SCAN_INTERVAL_MS - 1);
+      expect(listCalls()).toBe(1);
+
+      await advance(1);
+      expect(listCalls()).toBe(2);
+
+      await advance(PENDING_SCAN_INTERVAL_MS);
+      expect(listCalls()).toBe(3);
+    });
+
+    it('skips a tick while the previous scan is still running', async () => {
+      let answer: (value: { data: unknown[] }) => void = () => undefined;
+      mocks.get.mockImplementation((url: string) => {
+        if (url === LIST_URL && listCalls() === 1) {
+          return new Promise(resolve => {
+            answer = resolve;
+          });
+        }
+        return Promise.resolve(url === LIST_URL ? { data: [] } : receipt);
+      });
+      renderHook(() => usePrintingOrder());
+      await advance(0);
+
+      await advance(PENDING_SCAN_INTERVAL_MS);
+
+      expect(listCalls()).toBe(1);
+      expect(window.electron.log).toHaveBeenCalledWith(
+        'info',
+        'pending orders scan skipped: previous one still running',
+        { trigger: 'interval' }
+      );
+
+      await act(async () => {
+        answer({ data: [] });
+      });
+      await advance(PENDING_SCAN_INTERVAL_MS);
+
+      expect(listCalls()).toBe(2);
+    });
+
+    it('stops scanning when the socket disconnects', async () => {
+      const { rerender } = renderHook(() => usePrintingOrder());
+      await advance(0);
+
+      mocks.state.isConnected = false;
+      rerender();
+      await advance(PENDING_SCAN_INTERVAL_MS * 3);
+
+      expect(listCalls()).toBe(1);
+    });
+
+    it('stops scanning when the hook unmounts', async () => {
+      const { unmount } = renderHook(() => usePrintingOrder());
+      await advance(0);
+
+      unmount();
+      await advance(PENDING_SCAN_INTERVAL_MS * 3);
+
+      expect(listCalls()).toBe(1);
+    });
+
+    it('warns once about an order the scan keeps failing to fetch, but an event warns again', async () => {
+      mocks.get.mockImplementation(async (url: string) => {
+        if (url === LIST_URL) {
+          return { data: [order] };
+        }
+        throw httpError(403);
+      });
+      const handlers = socketHandlers();
+      renderHook(() => usePrintingOrder());
+      await advance(0);
+
+      expect(mocks.handleOpen).toHaveBeenCalledTimes(1);
+
+      await advance(PENDING_SCAN_INTERVAL_MS * 2);
+
+      expect(mocks.get.mock.calls.filter(([url]) => url === RECEIPT_URL)).toHaveLength(3);
+      expect(mocks.handleOpen).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        handlers.printOrder(order);
+      });
+      await advance(0);
+
+      expect(mocks.handleOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it('repeats the mark of a printed order at every scan, and warns about its failure once', async () => {
+      vi.mocked(window.electron.enqueue).mockResolvedValue('already-printed');
+      mocks.patch.mockRejectedValue(new Error('500'));
+      renderHook(() => usePrintingOrder());
+      await advance(0);
+      await advance(PENDING_SCAN_INTERVAL_MS);
+
+      expect(mocks.patch).toHaveBeenCalledTimes(2);
+      expect(mocks.handleOpen).toHaveBeenCalledTimes(1);
+      expect(mocks.handleOpen.mock.calls[0][0]).toContain('não sairá de novo');
+      expect(window.electron.rawPrint).not.toHaveBeenCalled();
     });
   });
 
