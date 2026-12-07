@@ -20,7 +20,7 @@ paths:
 
 ## O que acontece quando um pedido chega
 
-1. O painel (ou a `delivery-api`) emite no socket. O renderer ouve: `printOrder` e `printShipment` no `/order` (`src/renderer/hooks/usePrintingOrder.ts:90` e `:94`), `print_board` e `print_board_billing` no `/board` (`usePrintingBoard.ts:58` e `:54`).
+1. O painel (ou a `delivery-api`) emite no socket. O renderer ouve: `printOrder` e `printShipment` no `/order` (`src/renderer/hooks/usePrintingOrder.ts:264` e `:268`), `print_board`, `print_board_billing` e `print_board_payment` no `/board` (`usePrintingBoard.ts:97`, `:93` e `:101`). O comprovante de pagamento tem callback próprio (`printPayment`) porque a rota dele tem um id a mais (`board-sessions/{id}/payments/{payment_id}/receipt-content`) e não é sufixo da sessão, como o `layout` do `print`. Os três documentos de mesa vão **sem `orderUuid`**: não há `PATCH /printed` nem varredura para eles, e a fila só deduplica quando há pedido, então dois eventos imprimem dois comprovantes — de propósito, porque o segundo é o painel reimprimindo.
 2. O hook pede o **HTML já renderizado** à `delivery-api`: `api.get<Response[]>(\`orders/${uuid}/${layout}\`)`. A resposta é uma **lista**, um item por impressora — cada um com `content`, `copies` e `device_name`.
 3. O renderer entrega a **resposta inteira de uma vez** à fila do main: `enqueueReceipts` (`src/renderer/services/printQueue.ts`) chama `window.electron.enqueue(...)`, com um `id` novo por item (`uuidv4()`, que também nomeia o arquivo temporário). A fila persiste tudo junto e **deduplica por pedido + tipo** (`already-printed`, `already in the queue`).
 4. O worker da fila (`src/main/queue/print-queue-worker.ts`) imprime pelo `printReceipt` (`src/main/ipc-events/onRawPrint.ts`): grava `os.tmpdir()/<id>.print.html`, abre uma `BrowserWindow` escondida, casa `deviceName` com o nome real da impressora (case-insensitive) e chama `webContents.print({ silent: true, ... })`. **A geometria é decidida num ponto só, `resolvePrintGeometry` (`src/main/printGeometry.ts`), pela impressora de destino** — a que casou com o `deviceName` ou, sem casamento, **a padrão que o sistema operacional nomeia** (`src/main/defaultPrinter.ts`: `reg query` do valor `Device` no Windows, `lpstat -d` nos outros, cache de 30 s). O Electron 43 **não** marca a padrão: `isDefault` não está nos typings nem vem em runtime (medido no Linux/CUPS). E a impressão vai **pelo nome** para esse destino, não com o `deviceName` vazio: medido na Cups-PDF, `print` sem `deviceName` num processo recém-aberto devolve sucesso e **não cria job nenhum**. Em vigor, por caso:
@@ -50,7 +50,7 @@ type RawPrint = { content: string; copies: number; deviceName: string | null; id
 | --- | --- | --- |
 | `/admin` | `handleRestaurantState`, `admin_ping` | `printer_ping` (no connect e a cada 30 s) |
 | `/order` | `printOrder`, `printShipment` | — |
-| `/board` | `print_board`, `print_board_billing` | — |
+| `/board` | `print_board`, `print_board_billing`, `print_board_payment` | — |
 | raiz (main) | — | `subscribe_channel` (quando o renderer chama `socketRegister`, já autenticado), `printer_exited` (no `before-quit`) |
 
 O `printer_ping` leva `{ restaurant_id, restaurant_uuid, version }`, com a versão lida do `package.json` importado (`useAdminSocketEvents.ts:3`). É ele que acende "impressora online" no painel — **por isso build de produção não se testa contra a API real**.

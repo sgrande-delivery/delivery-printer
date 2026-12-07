@@ -5,7 +5,7 @@
 **Tipo:** feature
 **Processo:** renderer (e a documentação dos eventos do `/board`)
 **Depende de:** 68
-**Status:** pendente
+**Status:** executada
 
 ## Objetivo
 
@@ -195,6 +195,50 @@ Os cenários:
 - Mexer no `MARKED_IN_API` do `usePrintingOrder` — `board-payment` fica fora, e isso é o padrão, não uma mudança.
 - Pré-visualizar o comprovante na tela de Configurações de impressão.
 - Refatorar o `print`/`PrintingLayoutOptions` existente: ele continua servindo os dois documentos que já tem. O `boardLabel` ganhar o sujeito como parâmetro é o único toque ali.
+
+## Implementação
+
+**Caminho até a funcionalidade:** não há tela nova. O `AppShell` monta o `usePrintingBoard` (RN-06), e um `print_board_payment` no `/board` busca `board-sessions/{id}/payments/{payment_id}/receipt-content` e enfileira o comprovante. Ele aparece como `Pagamento` na Fila, no Histórico (chip "Pagamento") e no painel inicial. Na falha, o aviso sai pelo toast e pela notificação do sistema. Só funciona ponta a ponta quando o socket (#61) e a api (#1466) emitirem o evento e servirem a rota.
+
+**Arquivos (implementação):**
+
+- `src/renderer/types/boardPrint.ts`: `BoardPaymentPrintRequest` com `id`, `payment_id` e `board_number?`. O comentário do topo cita o evento como "fora desta medição", porque ele segue o contrato e não foi medido na `delivery-api`.
+- `src/renderer/hooks/usePrintingBoard.ts`:
+  - `boardLabel(subject, boardNumber)` com `BOARD_PAYMENT_LABEL`. Os rótulos de `print_board` e `print_board_billing` ficam idênticos.
+  - `printPayment` faz a busca, chama `enqueueReceipts` com `kind: 'board-payment'`, sem `orderUuid` e sem retry, e avisa com `SERVER_FETCH_REASON` ou `QUEUE_REASON`.
+  - O listener `print_board_payment` tem `off` no cleanup, e `printPayment` entra nas deps.
+- `CLAUDE.md`: a linha `/board` de "Arquitetura de sockets" lista os três eventos.
+- `.claude/rules/printing.md`, no passo 1:
+  - as linhas conferidas por `grep -n`: `usePrintingOrder.ts:264`/`:268` e `usePrintingBoard.ts:97`/`:93`/`:101`;
+  - o porquê do callback próprio;
+  - que os três documentos de mesa vão sem `orderUuid`.
+  A tabela de eventos do `/board` também ganha o evento novo.
+
+**Testes** (`src/renderer/hooks/__tests__/usePrintingBoard.test.ts`, de 9 para 15 testes):
+
+- **O socket falso virou um emissor mínimo.** O `on` e o `off` são `vi.fn` com implementação, o `off(event)` remove todos os listeners do evento, o `emit` chama todos os listeners vivos e o `beforeEach` limpa o `Map`. Os testes de `print_board` e `print_board_billing` não mudaram de asserção.
+- **`print_board_payment`:**
+  - busca a URL exata e enfileira uma vez a resposta inteira, com dois itens;
+  - vai sem `orderUuid`;
+  - sem `board_number`, rotula sem número, e o toast traz `…mesa:` sem `undefined`, em dois `it`;
+  - na falha do `get`: toast e notificação com `mesa 010` e `servidor`, sem `fila de impressão`, e sem enfileirar;
+  - na falha do `enqueue`: toast e notificação com `fila de impressão`, sem `servidor`;
+  - montar, desmontar, remontar e emitir uma vez enfileira uma vez.
+- **Remontagem de `print_board` e `print_board_billing`:** um `it.each`, pelo test-writer.
+- **Mutações:**
+  - sem cada `off`, cai a remontagem daquele evento (2 `enqueue`);
+  - com o mesmo motivo nas duas falhas, ou o motivo inicial trocado, caem os testes de motivo;
+  - sem o fallback do rótulo, caem os testes "sem número";
+  - com `response.data.slice(0, 1)`, cai o teste de sucesso.
+  - O arquivo passa com `--sequence.shuffle` em 4 seeds.
+
+**Review (`code-reviewer-typescript`):** aprovado em duas rodadas, implementação e depois testes, sem bloqueio.
+- Aprovou as decisões do implementador: a ordem das asserções na remontagem, a ausência de `servidor` na falha de fila e a resposta com dois itens.
+- Aprovou a duplicação das 3 linhas de aviso entre `print` e `printPayment`: a task ditou esse código e a extração ampliaria o escopo. O precedente para extrair depois é o `notify` de `usePrintingOrder.ts:58-62`.
+- Corrigiu direto o comentário do topo de `boardPrint.ts` e a frase do passo 1 da `printing.md`.
+- Ficaram fora do escopo, por serem anteriores à spec: o `printTest` do `/order` (`usePrintingOrder.ts:274`) não está no `CLAUDE.md` nem na `printing.md`, e os testes de falha do `print_board` não afirmam o corpo da notificação.
+
+**Não verificado:** o evento real ponta a ponta (o socket e a api ainda não emitem, RN-07) e o `npm run dev`.
 
 ## Branch
 
