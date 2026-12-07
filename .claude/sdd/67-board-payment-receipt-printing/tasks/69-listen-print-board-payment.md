@@ -198,4 +198,4 @@ Os cenários:
 
 ## Branch
 
-`feat/67-board-payment-receipt-printing`, a branch da spec, com um commit por task. Base sugerida: `origin/master`.
+`feat/67-board-payment-receipt-printing`, cortada de `origin/master` (`7d8c782`) em 2026-12-07, a branch da spec, com um commit por task.

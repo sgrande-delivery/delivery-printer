@@ -152,6 +152,7 @@ describe('buildRows', () => {
       'order-dispatched': { label: 'Expedição', icon: 'two_wheeler' },
       board: { label: 'Mesa', icon: 'table_restaurant' },
       'board-billing': { label: 'Conta da mesa', icon: 'receipt' },
+      'board-payment': { label: 'Pagamento', icon: 'payments' },
       test: { label: 'Teste', icon: 'receipt_long' },
       'test-receipt': { label: 'Comprovante de teste', icon: 'print' },
     });

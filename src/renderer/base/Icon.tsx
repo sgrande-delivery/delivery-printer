@@ -20,6 +20,7 @@ export type IconName =
   | 'info'
   | 'logout'
   | 'new_releases'
+  | 'payments'
   | 'person'
   | 'print'
   | 'progress_activity'

@@ -10,6 +10,8 @@ export const PRINT_JOB_KINDS = [
   'order-dispatched',
   'board',
   'board-billing',
+  // O comprovante de pagamento de conta de mesa, renderizado pela delivery-api (spec 67).
+  'board-payment',
   // A página de teste e a de medição desta máquina, montadas no main (spec 95).
   'test',
   // O comprovante de teste renderizado pela delivery-api com a configuração vigente (spec 109).

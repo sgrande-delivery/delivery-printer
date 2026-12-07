@@ -2,7 +2,7 @@
 
 **Spec:** [spec.md](./spec.md)
 **Issue da feature:** [#67](https://github.com/sgrande-delivery/delivery-printer/issues/67)
-**Branch de trabalho:** `feat/67-board-payment-receipt-printing`: uma por spec, com todas as tasks em sequência, um commit por task e um PR no fim. O `/execute` completa com a base e a data
+**Branch de trabalho:** `feat/67-board-payment-receipt-printing`, cortada de `origin/master` (`7d8c782`) em 2026-12-07. Uma por spec, com todas as tasks em sequência, um commit por task e um PR no fim
 
 ## Abordagem técnica
 
@@ -36,7 +36,7 @@ A feature é o **terceiro caso do `usePrintingBoard`**, e quase tudo que ela pre
 
 | # | Task | Issue | Arquivo | Depende de | Status |
 |---|------|-------|---------|------------|--------|
-| 01 | Tipo de trabalho `board-payment` na fila, com rótulo e ícone | [#68](https://github.com/sgrande-delivery/delivery-printer/issues/68) | [68-board-payment-job-kind.md](./tasks/68-board-payment-job-kind.md) | — | pendente |
+| 01 | Tipo de trabalho `board-payment` na fila, com rótulo e ícone | [#68](https://github.com/sgrande-delivery/delivery-printer/issues/68) | [68-board-payment-job-kind.md](./tasks/68-board-payment-job-kind.md) | — | executada |
 | 02 | Escutar `print_board_payment` e enfileirar o comprovante | [#69](https://github.com/sgrande-delivery/delivery-printer/issues/69) | [69-listen-print-board-payment.md](./tasks/69-listen-print-board-payment.md) | 01 | pendente |
 
 Status: `a especificar` → `pendente` → `executada` → `shipped`.

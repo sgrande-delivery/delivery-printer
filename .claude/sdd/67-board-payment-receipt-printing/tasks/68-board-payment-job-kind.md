@@ -5,7 +5,7 @@
 **Tipo:** feature
 **Processo:** renderer (com um valor em `src/shared/`)
 **Depende de:** (nenhuma)
-**Status:** pendente
+**Status:** executada
 
 ## Objetivo
 
@@ -130,6 +130,42 @@ E ajustar o comentário de `:10-13`, que fala em "mais os dois de teste, que o m
 - Mexer na largura da coluna Tipo do Histórico.
 - Pré-visualização do comprovante na tela de Configurações de impressão.
 
+## Implementação
+
+**Caminho até a funcionalidade:** um trabalho `board-payment` aparece na **Fila** (subtítulo `Pagamento · HH:MM`, ícone `payments`), no **Histórico** (coluna Tipo e chip "Pagamento", entre "Conta da mesa" e "Teste") e na linha "Último comprovante" do **Painel**. Nesta task o tipo ainda não tem produtor; ele passa a ter na task 69.
+
+**Arquivos (implementação):**
+
+- `src/shared/printQueue.ts`: `'board-payment'` no `PRINT_JOB_KINDS`, depois de `'board-billing'`. O validador do main lê a mesma lista.
+- `src/renderer/helpers/receiptKind.ts`: `'board-payment': { label: 'Pagamento', icon: 'payments' }`.
+- `src/renderer/components/history/historyView.ts`: o chip, e o comentário de `:10-13` passa a citar o de pagamento entre os que o mock não tem.
+- `src/renderer/base/Icon.tsx`: `'payments'` na união, entre `new_releases` e `person` (38 nomes).
+- `src/renderer/fonts/material-symbols-outlined-subset.woff2`: **regerado** pela receita, com rede. São 24 036 bytes (antes 23 036), e o `file` diz WOFF2. O `sha256` passou de `22c9e92e…8a76` para `73250d00…ae19c`.
+- `src/renderer/fonts/README.md`: `ICONS=` com `payments`, mais o cabeçalho, a tabela e a seção medida (2026-12-07), todos remedidos com fontTools:
+  - 84 glifos (antes 82);
+  - `totalSfntSize` de 48 612 bytes (antes 46 280);
+  - 85 codepoints (antes 84), dos quais 61 PUA (antes 60) e as mesmas 23 letras;
+  - `GSUB` com 1 912 bytes (antes 1 890) e 57 ligaduras (antes 56).
+  O alias do `payments` é `U+EF63`, com uma forma alternativa fora do `cmap`. O "99,0 %" e o "4,5×" continuam valendo e não mudaram.
+
+**Testes:**
+
+- `components/print-queue/__tests__/queueView.test.ts`: o `toEqual` do `RECEIPT_KINDS` ganha a entrada nova.
+- `components/print-queue/__tests__/PrintQueue.test.tsx`: "shows the board payment receipt as Pagamento" confere `Pagamento · 15:42` e o ícone `payments`, com os literais da spec.
+- `components/history/__tests__/historyView.test.ts`:
+  - "Pagamento" entra na lista exata de chips, e o título do teste muda para dizer isso;
+  - o fixture ganha um trabalho `board-payment` (label `… mesa 10`, porque `mesa 7` colidia com a busca `'MESA 7'` do teste vizinho);
+  - o chip "Pagamento" mostra só ele;
+  - "Todos" passa de 6 para 7.
+- `Icon.test.tsx` e `print-queue-worker.test.ts` ficam sem mudança. São eles que provam a ligadura e o aceite no validador do main.
+- Mutações:
+  - sem a linha do `HISTORY_FILTERS`, "leaves no job kind without a chip" e a lista exata de chips caem;
+  - com `payments` na união e o `.woff2` antigo, o teste de ligadura do `Icon.test.tsx` cai listando `payments`.
+
+**Review (`code-reviewer-typescript`):** aprovado, sem bloqueio. Ele aprovou as decisões do implementador: o fixture `mesa 10`, manter 99,0 % e 4,5×, o comentário rebatido e o teste da Fila pelo que o operador vê. Também conferiu de novo todos os números do README e desenhou o glifo a partir do `.woff2` (cédulas, o certo). Aplicado: o título do teste de chips. Ficaram fora, por serem da base e fora do diff: `printQueue.ts:7`, que diz que tipo novo entra só ali, e contradiz a RN-09; `fonts/README.md:3`, que atribui os 38 símbolos ao desenho da spec 38; e `receiptKind.ts:4-5`.
+
+**Não verificado:** o glifo desenhando nos temas claro e escuro, no app rodando (critério de olho da RN-05).
+
 ## Branch
 
-`feat/67-board-payment-receipt-printing`, a branch da spec, com um commit por task. Base sugerida: `origin/master`.
+`feat/67-board-payment-receipt-printing`, cortada de `origin/master` (`7d8c782`) em 2026-12-07, a branch da spec, com um commit por task.
