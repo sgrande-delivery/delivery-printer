@@ -26,7 +26,7 @@ Escutar `print_board_payment` no namespace `/board`, buscar o HTML pronto na `de
   - O worker só deduplica com `orderUuid` (`print-queue-worker.ts:246-271`), então dois eventos são dois comprovantes, que é o certo.
   - A lista de `usePrintingOrder.ts:27` é de **permissão**, e `board-payment` fica fora dela sem mudança nenhuma.
 - **O HTML não é renderizado aqui** (RN-01): vem pronto da `delivery-api`. Nada de ler `coverage`, formatar valor ou montar layout.
-- **Agnóstico à origem** (RN-10): painel, app do garçom, cobrança online vinda do garçom e reimpressão chegam no mesmo evento. O hook não lê nem ramifica por origem.
+- **Agnóstico à origem** (RN-10): painel, app do garçom, cobrança online (app de mesa ou app do garçom) e reimpressão chegam no mesmo evento. O hook não lê nem ramifica por origem.
 - A falha **depois** do limite de tentativas já é coberta: o `onJobFailed` do `usePrintingOrder` (`:299-305`) avisa para **qualquer** tipo de trabalho, inclusive mesa. Nada a fazer lá.
 - **Sem retry na busca**, pela recomendação da decisão pendente 1 da spec: igual aos outros documentos de mesa, e o `fetchWithRetry` da spec 126 **não** entra aqui. Se o dev decidir o contrário antes da execução, a mudança vale para os três documentos de mesa, em spec própria.
 - O evento é emitido pela spec [delivery-socket-api#61](https://github.com/sgrande-delivery/delivery-socket-api/issues/61) e a rota é criada pela [delivery-api#1466](https://github.com/sgrande-delivery/delivery-api/issues/1466). Em 2026-12-07 nenhuma das duas existia em branch remota. O `/execute` vai perguntar se estão no ar, e pelo CLAUDE.md esta task **não espera** (RN-07).
