@@ -5,7 +5,7 @@
 **Tipo:** feature
 **Processo:** renderer (com um valor em `src/shared/`)
 **Depende de:** (nenhuma)
-**Status:** executada
+**Status:** shipped
 
 ## Objetivo
 

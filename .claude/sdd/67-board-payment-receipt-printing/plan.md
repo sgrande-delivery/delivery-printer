@@ -36,8 +36,8 @@ A feature é o **terceiro caso do `usePrintingBoard`**, e quase tudo que ela pre
 
 | # | Task | Issue | Arquivo | Depende de | Status |
 |---|------|-------|---------|------------|--------|
-| 01 | Tipo de trabalho `board-payment` na fila, com rótulo e ícone | [#68](https://github.com/sgrande-delivery/delivery-printer/issues/68) | [68-board-payment-job-kind.md](./tasks/68-board-payment-job-kind.md) | — | executada |
-| 02 | Escutar `print_board_payment` e enfileirar o comprovante | [#69](https://github.com/sgrande-delivery/delivery-printer/issues/69) | [69-listen-print-board-payment.md](./tasks/69-listen-print-board-payment.md) | 01 | executada |
+| 01 | Tipo de trabalho `board-payment` na fila, com rótulo e ícone | [#68](https://github.com/sgrande-delivery/delivery-printer/issues/68) | [68-board-payment-job-kind.md](./tasks/68-board-payment-job-kind.md) | — | shipped |
+| 02 | Escutar `print_board_payment` e enfileirar o comprovante | [#69](https://github.com/sgrande-delivery/delivery-printer/issues/69) | [69-listen-print-board-payment.md](./tasks/69-listen-print-board-payment.md) | 01 | shipped |
 
 Status: `a especificar` → `pendente` → `executada` → `shipped`.
 

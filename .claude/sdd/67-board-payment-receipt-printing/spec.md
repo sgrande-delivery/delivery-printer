@@ -1,6 +1,6 @@
 # Spec — Imprimir o comprovante de pagamento de conta de mesa
 
-**Status:** rascunho
+**Status:** entregue
 **Criada em:** 2026-11-09
 **Emendada em:** 2026-12-07 — revisada contra a `master` v3.5.1. O tipo novo entra no `PRINT_JOB_KINDS`, que é a fonte única desde a 3.4.1, e o Histórico ganha um chip para ele. A guarda do glifo passa a ser o `Icon.test.tsx`, e o `board_number` vira opcional (lição do #108). As origens do pagamento e as decisões do dev ficam registradas, e o retry da busca fica como decisão pendente.
 **Escopo:** renderer (com um valor novo em `src/shared/`) — cross-repo

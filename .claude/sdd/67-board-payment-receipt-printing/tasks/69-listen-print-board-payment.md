@@ -5,7 +5,7 @@
 **Tipo:** feature
 **Processo:** renderer (e a documentação dos eventos do `/board`)
 **Depende de:** 68
-**Status:** executada
+**Status:** shipped
 
 ## Objetivo
 
