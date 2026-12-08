@@ -2,7 +2,7 @@
 
 **Spec:** [spec.md](./spec.md)
 **Issue da feature:** [#67](https://github.com/sgrande-delivery/delivery-printer/issues/67)
-**Branch de trabalho:** `feat/67-board-payment-receipt-printing`: uma por spec, com todas as tasks em sequência, um commit por task e um PR no fim. O `/execute` completa com a base e a data
+**Branch de trabalho:** `feat/67-board-payment-receipt-printing`, cortada de `origin/master` (`7d8c782`) em 2026-12-07. Uma por spec, com todas as tasks em sequência, um commit por task e um PR no fim
 
 ## Abordagem técnica
 
@@ -36,14 +36,19 @@ A feature é o **terceiro caso do `usePrintingBoard`**, e quase tudo que ela pre
 
 | # | Task | Issue | Arquivo | Depende de | Status |
 |---|------|-------|---------|------------|--------|
-| 01 | Tipo de trabalho `board-payment` na fila, com rótulo e ícone | [#68](https://github.com/sgrande-delivery/delivery-printer/issues/68) | [68-board-payment-job-kind.md](./tasks/68-board-payment-job-kind.md) | — | pendente |
-| 02 | Escutar `print_board_payment` e enfileirar o comprovante | [#69](https://github.com/sgrande-delivery/delivery-printer/issues/69) | [69-listen-print-board-payment.md](./tasks/69-listen-print-board-payment.md) | 01 | pendente |
+| 01 | Tipo de trabalho `board-payment` na fila, com rótulo e ícone | [#68](https://github.com/sgrande-delivery/delivery-printer/issues/68) | [68-board-payment-job-kind.md](./tasks/68-board-payment-job-kind.md) | — | shipped |
+| 02 | Escutar `print_board_payment` e enfileirar o comprovante | [#69](https://github.com/sgrande-delivery/delivery-printer/issues/69) | [69-listen-print-board-payment.md](./tasks/69-listen-print-board-payment.md) | 01 | shipped |
 
 Status: `a especificar` → `pendente` → `executada` → `shipped`.
 
 ## Ordem de execução
 
 A 01 vem antes porque é ela que põe `board-payment` no `PRINT_JOB_KINDS`, e a 02 usa esse tipo no `enqueue`. Invertida, o commit da 02 não compila. A 01 sozinha deixa um tipo sem produtor por um commit, o que é aceito: ela é inteiramente verificável (o `Record` fechado, o chip, o ícone desenhando como glifo), e compila e passa sozinha, que é o que `master` exige aqui.
+
+## Aprendizados que valem para as próximas tasks
+
+- **Teste de listener de socket usa o emissor mínimo de `usePrintingBoard.test.ts`**, em que o `off(event)` remove de fato. Com `vi.fn()` puro e `mock.calls.find(...)`, o teste de remontagem passa sem o `off` (RN-02). O mesmo emissor torna barato testar a remontagem de qualquer evento.
+- **Mutação em task ainda não commitada se restaura por cópia (`cp`), nunca por `git checkout`/`restore`**, porque o git devolveria o arquivo ao commit anterior e apagaria a task.
 
 ## Dependências de outros repos
 

@@ -1,6 +1,6 @@
 # Spec — Imprimir o comprovante de pagamento de conta de mesa
 
-**Status:** rascunho
+**Status:** entregue
 **Criada em:** 2026-11-09
 **Emendada em:** 2026-12-07 — revisada contra a `master` v3.5.1. O tipo novo entra no `PRINT_JOB_KINDS`, que é a fonte única desde a 3.4.1, e o Histórico ganha um chip para ele. A guarda do glifo passa a ser o `Icon.test.tsx`, e o `board_number` vira opcional (lição do #108). As origens do pagamento e as decisões do dev ficam registradas, e o retry da busca fica como decisão pendente.
 **Escopo:** renderer (com um valor novo em `src/shared/`) — cross-repo
@@ -16,10 +16,10 @@ A `delivery-api` está criando um documento próprio para isso ([delivery-api#14
 
 - pagamento lançado **pelo painel**, com o switch "Imprimir comprovante" ligado — o switch nasce **desligado**;
 - pagamento lançado **pelo app do garçom** (`sg-waiter-app`), que sempre imprime. Hoje esse app não recebe pagamento, e quando receber vai usar a mesma rota do painel;
-- **cobrança online confirmada** que foi aberta pelo app do garçom;
+- **cobrança online confirmada**, aberta pelo cliente no app de mesa (`delivery-indoor`) ou pelo app do garçom;
 - **reimpressão** pedida pelo painel.
 
-O pagamento online que o **cliente** faz pelo app da mesa **não** emite o evento sozinho. Para ele, a recuperação é o botão de reimprimir do painel. **Este app é agnóstico à origem**: o payload não diz de onde o pagamento veio, e não há nada aqui que precise saber (RN-10). Quem decide se imprime é a plataforma, antes de emitir.
+**Este app é agnóstico à origem**: o payload não diz de onde o pagamento veio, e não há nada aqui que precise saber (RN-10). Quem decide se imprime é a plataforma, antes de emitir.
 
 O app já faz exatamente isso para dois outros documentos do mesmo namespace: `print_board` e `print_board_billing`, no efeito de `src/renderer/hooks/usePrintingBoard.ts:64-77`. A frente é o terceiro caso do mesmo hook — **e um tipo de trabalho novo na fila durável**, porque a Fila, o Histórico e o aviso de falha nomeiam o papel pelo `kind` (`src/renderer/helpers/receiptKind.ts:6-15`), e "Conta da mesa" para um comprovante de pagamento manda o operador conferir o documento errado.
 
@@ -53,7 +53,7 @@ O comprovante de pagamento de mesa sai na impressora do PDV sempre que a platafo
 - **RN-07 — O contrato da outra ponta não bloqueia esta implementação.** As specs da `delivery-api` e do `delivery-socket-api` são o contrato, e esta spec implementa contra ele sem esperar o deploy de lá. Em 2026-12-07 nenhuma das duas pontas tinha o evento ou a rota em branch remota nenhuma. O `/execute` vai perguntar se a outra ponta está no ar (`.claude/commands/execute.md`, "Dependências"), e a resposta, pelo `CLAUDE.md` ("Contrato cross-repo não bloqueia implementação"), é seguir. O relatório do `/ship-release` leva a ordem de deploy e avisa que a atualização só chega ao PDV quando o operador fecha o app pela bandeja, o que pode levar dias.
 - **RN-08 — `board_number` não é garantido, mesmo prometido.** O contrato traz o número da mesa, mas a resposta não é validada contra o tipo declarado aqui. O #108 foi exatamente isso: um campo declarado obrigatório, que o servidor não mandava, virou "mesa undefined" no rótulo do Histórico, da Fila e do aviso. O tipo daqui declara só o que se usa, com `board_number` opcional, e o rótulo cai para "o comprovante de pagamento da mesa" sem número.
 - **RN-09 — Tipo novo de trabalho entra em três lugares, e dois deles não são cobrados pelo compilador.** São eles: o `PRINT_JOB_KINDS` (tipo e validador do main), o `RECEIPT_KINDS` (`Record` fechado, que o `tsc` cobra) e o `HISTORY_FILTERS`, que não é `Record`. Quem cobra o `HISTORY_FILTERS` é o teste `historyView.test.ts:100-104`, porque um tipo sem chip só aparece em "Todos" e some em qualquer filtro. Foi o que aconteceu com o `test-receipt` na 3.4.0.
-- **RN-10 — O app é agnóstico à origem do pagamento.** Painel, app do garçom, cobrança online vinda do garçom e reimpressão chegam no mesmo evento, com o mesmo payload, e viram o mesmo trabalho. Não ler, não inferir e não ramificar por origem. "Esta origem não imprime" (o pagamento do cliente pelo app da mesa) é decisão da plataforma antes de emitir, e o comprovante que não sai por isso **não** é defeito deste app.
+- **RN-10 — O app é agnóstico à origem do pagamento.** Painel, app do garçom, cobrança online (app de mesa ou app do garçom) e reimpressão chegam no mesmo evento, com o mesmo payload, e viram o mesmo trabalho. Não ler, não inferir e não ramificar por origem. Quando uma origem imprime é decisão da plataforma antes de emitir.
 
 ## Contrato com os outros repos
 
@@ -103,7 +103,7 @@ O comprovante de pagamento de mesa sai na impressora do PDV sempre que a platafo
 
 | # | Tema | Decisão (2026-12-07) |
 |---|------|----------------------|
-| 1 | Origem do pagamento | **Mesmo comprovante, qualquer origem; o app é agnóstico** (RN-10). O evento chega no pagamento pelo painel com o switch ligado (que nasce desligado), no pagamento pelo app do garçom (futuro, sempre imprime), na cobrança online confirmada que veio do app do garçom e na reimpressão pelo painel. O pagamento online do cliente pelo app da mesa não emite, e a recuperação é o botão de reimprimir do painel |
+| 1 | Origem do pagamento | **Mesmo comprovante, qualquer origem; o app é agnóstico** (RN-10). O evento chega no pagamento pelo painel com o switch ligado (que nasce desligado), no pagamento pelo app do garçom (futuro, sempre imprime), na cobrança online confirmada (app de mesa ou app do garçom) e na reimpressão pelo painel. Revisto no mesmo dia: o tech lead lembrou que o pagamento pelo app de mesa é o mesmo evento, e o dev confirmou |
 | 2 | Contrato | **Mantido como nas specs irmãs** (evento e rota acima). Deste lado, declarar só `id`, `payment_id` e `board_number?` (RN-08) |
 | 3 | Ícone do tipo `board-payment` | **`payments`**, acrescentado à união `IconName` **e** ao `ICONS=` do recorte, regerando o `.woff2` pela receita do `fonts/README.md` (o hash muda, e isso é esperado). Se a regeração não for possível na hora da execução, usar `receipt_long` e abrir issue. Nunca deixar um nome fora do recorte, até porque o `Icon.test.tsx` não deixa |
 | 4 | Rótulo na Fila e no Histórico | **`Pagamento`**. O rótulo é o que aparece na coluna **Tipo** do Histórico, no chip de filtro e no subtítulo da Fila (`Pagamento · 15:42`). A coluna Tipo tem piso de 118 px, dimensionado para "Conta da mesa" (`HistoryRow.module.css:8`, #108). "Comprovante de pagamento" seria o valor mais longo da coluna, mais que "Comprovante de teste", e quebraria a linha. Já "Pagamento" cabe e não se confunde com "Conta da mesa", que é justamente o que o tipo próprio separa. O número da mesa vai no `label` do trabalho, na coluna Pedido |

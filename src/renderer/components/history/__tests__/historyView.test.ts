@@ -77,19 +77,21 @@ describe('filterJobs', () => {
     job({ id: 'exp', kind: 'order-dispatched', label: 'o pedido #43' }),
     job({ id: 'mesa', kind: 'board', label: 'a mesa 7' }),
     job({ id: 'conta', kind: 'board-billing', label: 'a conta da mesa 7' }),
+    job({ id: 'pagto', kind: 'board-payment', label: 'o comprovante de pagamento da mesa 10' }),
     job({ id: 'teste', kind: 'test', label: 'a página de teste' }),
     job({ id: 'falha', status: 'failed', kind: 'board', label: 'a mesa 9' }),
   ];
   const ids = (filter: Parameters<typeof filterJobs>[1], search = ''): string[] =>
     filterJobs(jobs, filter, search).map(j => j.id);
 
-  it('has a chip per kind, in the order of the design with the test ones before Falhas', () => {
+  it('has a chip per kind: the design ones, then payment and the test ones, before Falhas', () => {
     expect(HISTORY_FILTERS.map(f => f.label)).toEqual([
       'Todos',
       'Produção',
       'Expedição',
       'Mesa',
       'Conta da mesa',
+      'Pagamento',
       'Teste',
       'Comprovante de teste',
       'Falhas',
@@ -108,12 +110,13 @@ describe('filterJobs', () => {
     expect(ids('order-dispatched')).toEqual(['exp']);
     expect(ids('board')).toEqual(['mesa', 'falha']);
     expect(ids('board-billing')).toEqual(['conta']);
+    expect(ids('board-payment')).toEqual(['pagto']);
     expect(ids('test')).toEqual(['teste']);
   });
 
   it('Falhas shows only the failed, of any kind; Todos shows everything', () => {
     expect(ids('failed')).toEqual(['falha']);
-    expect(ids('all')).toHaveLength(6);
+    expect(ids('all')).toHaveLength(7);
   });
 
   it('searches the label without case, and trims the query', () => {

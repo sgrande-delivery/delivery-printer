@@ -169,6 +169,14 @@ describe('PrintQueue', () => {
     expect(screen.getByText('receipt_long')).toBeInTheDocument();
   });
 
+  it('shows the board payment receipt as Pagamento', async () => {
+    withQueue(job({ kind: 'board-payment', label: 'o comprovante de pagamento da mesa 10' }));
+    renderQueue('pending');
+
+    expect(await screen.findByText('Pagamento · 15:42')).toBeInTheDocument();
+    expect(screen.getByText('payments')).toBeInTheDocument();
+  });
+
   it('warns in singular and plural, only when something failed', async () => {
     withQueue(failedJob({ id: 'a' }));
     const { unmount } = renderQueue();

@@ -84,7 +84,7 @@ São **quatro** conexões, e confundi-las é o erro mais fácil daqui:
 | main (`src/main/main.ts:13`) | raiz (`WS_BASE_URL`) | `subscribe_channel` quando o renderer chama `socketRegister`, e `printer_exited` no `before-quit` |
 | renderer (`useAdminSocket`) | `/admin` | `printer_ping` a cada 30 s, `admin_ping`, `handleRestaurantState` |
 | renderer (`useOrderSocket`) | `/order` | `printOrder`, `printShipment` |
-| renderer (`useBoardSocket`) | `/board` | `print_board`, `print_board_billing` |
+| renderer (`useBoardSocket`) | `/board` | `print_board`, `print_board_billing`, `print_board_payment` |
 
 Cada `SocketStore` é um **módulo singleton** (`const store = new SocketStore('admin')` no topo do hook): a instância vive fora do React e sobrevive a remontagem. Consequência prática em `.claude/rules/printing.md`.
 
