@@ -419,6 +419,18 @@ describe('print queue worker', () => {
     expect(printQueueStore.list().map(job => job.id)).toEqual(['a', 'd']);
   });
 
+  it('an empty response enqueues nothing: nothing is written or announced', async () => {
+    const worker = newWorker();
+
+    expect(worker.enqueue(request('empty', { items: [] }))).toBe('duplicate');
+    await settle();
+
+    expect(printQueueStore.list()).toEqual([]);
+    expect(fs.readdirSync(electron.userData)).toEqual([]);
+    expect(onChanged).not.toHaveBeenCalled();
+    expect(print).not.toHaveBeenCalled();
+  });
+
   it('keeps one job per item of the same response, even when two printers share a name', async () => {
     const worker = newWorker();
 

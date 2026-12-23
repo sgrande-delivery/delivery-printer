@@ -5,6 +5,7 @@
 //   print_board_billing PrintBoardBillUseCase.php:55-59    → { id, restaurant_uuid }
 //                       (o board_movement_id é removido em PrintBoardBillingUseCase.php:30)
 //   print_board_payment fora desta medição: o BoardPaymentPrintRequest, abaixo, segue o contrato
+//   board.waiter_called idem: WaiterCallNotificationHandler.php → { id, board_movement_id, board_number, … }
 //
 // O número da mesa NÃO vem em nenhum dos dois medidos. Fica opcional porque a resposta não é validada
 // contra o tipo declarado aqui: campo obrigatório que o servidor não manda vira `undefined`
@@ -22,5 +23,13 @@ export interface BoardPrintRequest {
 export interface BoardPaymentPrintRequest {
   id: string;
   payment_id: string;
+  board_number?: string;
+}
+
+// board.waiter_called é evento de domínio, e não pedido de impressão (spec 150). Aqui o `id` é o da CHAMADA, ao
+// contrário dos print_board*, em que ele é o da sessão: a sessão vem em board_movement_id.
+export interface BoardWaiterCalledEvent {
+  id: string;
+  board_movement_id: string;
   board_number?: string;
 }
