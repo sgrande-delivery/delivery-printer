@@ -1,0 +1,138 @@
+# 152 — Escutar board.waiter_called e enfileirar o papel
+
+**Issue:** [#152](https://github.com/sgrande-delivery/delivery-printer/issues/152)
+**Feature:** [Imprimir a chamada de garçom da mesa](../spec.md) — issue #150
+**Tipo:** feature
+**Processo:** renderer (e a documentação dos eventos do `/board`)
+**Depende de:** 151
+**Status:** pendente
+
+## Objetivo
+
+Escutar `board.waiter_called` no `/board`, buscar o HTML pronto na `delivery-api` e entregá-lo à fila. É o que faz a chamada de garçom sair na impressora do PDV.
+
+## Contexto
+
+- Cobre **RF-01**, **RF-02**, **RF-04** a **RF-06**, **RN-01** a **RN-05** e **RN-08** da spec.
+- `src/renderer/hooks/usePrintingBoard.ts` tem `print` (`:45-64`) e `printPayment` (`:66-90`) com o mesmo miolo, e o efeito dos listeners em `:92-110`. O `boardLabel` (`:27-31`) já cuida da mesa sem número.
+- **A armadilha desta task (RN-03):** nos `print_board*`, `id` é a sessão. Aqui `id` é a **chamada**, e a sessão é `board_movement_id`. Invertidos, tudo compila e toda chamada dá 404.
+- A rota é da [delivery-api#2231](https://github.com/sgrande-delivery/delivery-api/issues/2231). A implementação não espera por ela; o release espera.
+
+## Mudanças
+
+### 1. O tipo do evento
+
+`src/renderer/types/boardPrint.ts` (alterado): o tipo novo, e o evento citado no comentário do topo.
+
+```ts
+// board.waiter_called é evento de domínio, e não pedido de impressão (spec 150). Aqui o `id` é o da CHAMADA, ao
+// contrário dos print_board*, em que ele é o da sessão: a sessão vem em board_movement_id.
+export interface BoardWaiterCalledEvent {
+  id: string;
+  board_movement_id: string;
+  board_number?: string;
+}
+```
+
+### 2. O miolo comum dos documentos de mesa
+
+`src/renderer/hooks/usePrintingBoard.ts` (alterado): um callback único com o `try/catch` que hoje está em dobro, e os documentos passam a chamá-lo.
+
+```ts
+type BoardDocument = {
+  url: string;
+  kind: PrintJobKind;
+  label: string;
+  // O que vai ao log quando falha: a mensagem e os ids para o suporte achar o caso.
+  failure: string;
+  context: Record<string, string>;
+};
+```
+
+- Ele busca `url`, chama `enqueueReceipts(response.data, { kind, source: 'event', label })` e, na falha, registra e avisa pelos dois canais, com `SERVER_FETCH_REASON` antes da resposta e `QUEUE_REASON` depois.
+- `print` e `printPayment` viram chamadas a ele, com **a mesma** URL, o mesmo tipo, o mesmo rótulo e a mesma mensagem de log de hoje.
+- O comentário que explica a falta do `orderUuid` fica uma vez, no miolo.
+
+### 3. A chamada de garçom
+
+No mesmo arquivo:
+
+```ts
+const BOARD_WAITER_CALL_LABEL = 'o chamado de garçom da mesa';
+```
+
+```ts
+const printWaiterCall = useCallback(
+  (call: BoardWaiterCalledEvent) =>
+    printDocument({
+      url: `board-sessions/${call.board_movement_id}/waiter-calls/${call.id}/content`,
+      kind: 'board-waiter-call',
+      label: boardLabel(BOARD_WAITER_CALL_LABEL, call.board_number),
+      failure: 'board waiter call failed before reaching the queue',
+      context: { boardSessionId: call.board_movement_id, waiterCallId: call.id },
+    }),
+  [printDocument]
+);
+```
+
+E no efeito, `socket?.on('board.waiter_called', …)` com o `socket?.off('board.waiter_called')` no retorno.
+
+### 4. A documentação dos eventos
+
+- `CLAUDE.md:87`: `board.waiter_called` na linha do `/board`.
+- `.claude/rules/printing.md`: o passo 1 (`:23`) e a tabela de eventos (`:53`), dizendo que este é de domínio e que o `id` é o da chamada. As linhas de `usePrintingBoard.ts` citadas ali mudam com a extração e são corrigidas junto.
+
+## Testes
+
+### `src/renderer/hooks/__tests__/usePrintingBoard.test.ts` (atualizado)
+
+Um `describe('board.waiter_called')`, com `id` e `board_movement_id` **diferentes** no fixture:
+
+- busca `board-sessions/s-1/waiter-calls/c-1/content` e enfileira uma vez, com a resposta inteira, `kind: 'board-waiter-call'`, `source: 'event'` e o rótulo `o chamado de garçom da mesa 010`;
+- enfileira sem `orderUuid`;
+- sem `board_number`, o rótulo e o aviso saem sem `undefined`;
+- falha na busca avisa pelos dois canais, com a mesa e o motivo do servidor, e não enfileira;
+- falha na fila avisa com o outro motivo;
+- resposta `[]` não chama `handleOpen` nem `notification`;
+- montar, desmontar, remontar e emitir uma vez enfileira uma vez, com um listener vivo.
+
+Os testes que já existem para os outros três eventos passam **sem edição**: são a prova de que a extração não mudou nada.
+
+### `src/main/queue/__tests__/print-queue-worker.test.ts` (atualizado)
+
+- `enqueue` com `items: []` devolve `duplicate`, não grava e não anuncia. É o comportamento de hoje (`print-queue-worker.ts:242-244`), sem teste que o fixe.
+
+### Integração / sanity
+
+- `npm run typecheck`, `npm test` e `npm run lint` contra o baseline.
+- Ponta a ponta com a API da 2231 e o socket locais: `POST` da chamada, um papel; outro `POST` dentro de 2 minutos, nenhum. **Nunca com build de produção contra a API real**: a máquina aparece como impressora da loja.
+
+## Critérios de aceitação
+
+- [ ] Um `board.waiter_called` enfileira um papel, pela URL com a sessão antes e a chamada depois
+- [ ] O teste de remontagem cai, por mutação, sem o `off('board.waiter_called')`
+- [ ] Os testes de `print_board`, `print_board_billing` e `print_board_payment` passam sem edição
+- [ ] As duas falhas avisam com textos diferentes, os dois com o número da mesa
+- [ ] Resposta vazia não gera trabalho nem aviso
+- [ ] `CLAUDE.md` e `.claude/rules/printing.md` listam o evento
+- [ ] `npm run typecheck` sem erros
+- [ ] `npm test` passando
+- [ ] `npm run lint` sem erro novo
+
+## Fora de escopo
+
+- Retry da busca, som, alerta na tela e opção para desligar.
+- Deduplicar pelo `id` da chamada: o evento sai uma vez por chamada criada.
+- Extrair o miolo do `usePrintingOrder` ou do `usePrintingReceipt`, que têm regras próprias.
+
+## Riscos monitorados
+
+| Risco | Mitigação |
+|---|---|
+| `id` e `board_movement_id` trocados na URL | Valores diferentes no fixture e asserção da URL inteira |
+| A extração mudar o aviso de um documento que já está em produção | Testes atuais sem edição, inclusive os textos |
+| App nas lojas antes da rota da API: um aviso de falha a cada chamada | Ordem de deploy no plan, conferida no `/ship-release` |
+
+## Branch
+
+`feat/150-board-waiter-call-printing`, a branch da spec, com um commit por task. Base sugerida: `origin/master`.
