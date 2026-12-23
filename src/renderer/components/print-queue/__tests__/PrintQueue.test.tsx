@@ -177,6 +177,14 @@ describe('PrintQueue', () => {
     expect(screen.getByText('payments')).toBeInTheDocument();
   });
 
+  it('shows the board waiter call as Garçom', async () => {
+    withQueue(job({ kind: 'board-waiter-call', label: 'o chamado de garçom da mesa 10' }));
+    renderQueue('pending');
+
+    expect(await screen.findByText('Garçom · 15:42')).toBeInTheDocument();
+    expect(screen.getByText('room_service')).toBeInTheDocument();
+  });
+
   it('warns in singular and plural, only when something failed', async () => {
     withQueue(failedJob({ id: 'a' }));
     const { unmount } = renderQueue();

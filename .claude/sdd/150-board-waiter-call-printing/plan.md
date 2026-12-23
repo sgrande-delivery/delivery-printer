@@ -2,7 +2,7 @@
 
 **Spec:** [spec.md](./spec.md)
 **Issue da feature:** [#150](https://github.com/sgrande-delivery/delivery-printer/issues/150)
-**Branch de trabalho:** `feat/150-board-waiter-call-printing`: uma por spec, com todas as tasks em sequência, um commit por task e um PR no fim. O `/execute` completa com a base e a data
+**Branch de trabalho:** `feat/150-board-waiter-call-printing`, cortada de `origin/master` (`6d1cf93`) em 2026-12-23, com o commit da spec (PR #153, ainda aberto) por baixo
 
 ## Abordagem técnica
 
@@ -26,7 +26,7 @@ Nenhum canal IPC novo, nenhum socket novo, nada no main além do valor em `PRINT
 
 | # | Task | Issue | Arquivo | Depende de | Status |
 |---|------|-------|---------|------------|--------|
-| 01 | Tipo de trabalho `board-waiter-call` na fila, com rótulo, chip e ícone | [#151](https://github.com/sgrande-delivery/delivery-printer/issues/151) | [151-board-waiter-call-job-kind.md](./tasks/151-board-waiter-call-job-kind.md) | — | pendente |
+| 01 | Tipo de trabalho `board-waiter-call` na fila, com rótulo, chip e ícone | [#151](https://github.com/sgrande-delivery/delivery-printer/issues/151) | [151-board-waiter-call-job-kind.md](./tasks/151-board-waiter-call-job-kind.md) | — | executada |
 | 02 | Escutar `board.waiter_called` e enfileirar o papel | [#152](https://github.com/sgrande-delivery/delivery-printer/issues/152) | [152-listen-board-waiter-called.md](./tasks/152-listen-board-waiter-called.md) | 01 | pendente |
 
 Status: `a especificar` → `pendente` → `executada` → `shipped`.

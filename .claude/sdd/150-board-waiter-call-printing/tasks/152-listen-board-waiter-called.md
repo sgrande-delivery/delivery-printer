@@ -135,4 +135,4 @@ Os testes que já existem para os outros três eventos passam **sem edição**: 
 
 ## Branch
 
-`feat/150-board-waiter-call-printing`, a branch da spec, com um commit por task. Base sugerida: `origin/master`.
+`feat/150-board-waiter-call-printing`, cortada de `origin/master` (`6d1cf93`) em 2026-12-23, com o commit da spec (PR #153, ainda aberto) por baixo.

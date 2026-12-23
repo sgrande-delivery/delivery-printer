@@ -6,7 +6,7 @@
 **Processo:** renderer (com um valor em `src/shared/`)
 **Depende de:** (nenhuma)
 **Bloqueia:** 152
-**Status:** pendente
+**Status:** executada
 
 ## Objetivo
 
@@ -99,6 +99,28 @@ O `sha256` muda, e isso é esperado. Sem rede para regerar, usar `table_restaura
 | O Google muda o desenho dos outros 39 glifos ao regerar | Abrir Fila, Histórico e sidebar e comparar com a versão anterior antes do commit |
 | `curl` sem User-Agent de navegador grava TTF com nome `.woff2` | Conferir com `file`, como manda a receita |
 
+## Implementação
+
+**Caminho até a funcionalidade:** um trabalho `board-waiter-call` aparece na **Fila** (`Garçom · HH:MM`, ícone `room_service`), no **Histórico** (coluna Tipo e chip "Garçom", depois de "Pagamento") e no "Último comprovante" do **Painel**, onde sai só o rótulo. O produtor vem na 152.
+
+**Arquivos (implementação):**
+
+- `src/shared/printQueue.ts`: `'board-waiter-call'` no `PRINT_JOB_KINDS`.
+- `src/renderer/helpers/receiptKind.ts` e `src/renderer/components/history/historyView.ts`: rótulo, ícone e chip.
+- `src/renderer/base/Icon.tsx`: `'room_service'` na união (40 nomes).
+- `src/renderer/fonts/material-symbols-outlined-subset.woff2`: regerado pela receita. De 25 188 para 25 764 bytes, `sha256` `1952716b…d3c8`. Os 39 ícones anteriores têm contorno, largura e forma preenchida idênticos aos do recorte antigo.
+- `src/renderer/fonts/README.md`: lista, contagem, tamanho e a seção medida, refeita com fontTools. Corrigidas de passagem duas frases da seção: a que dizia que a `rclt` não tem lookup (tem, com `FILL` 1) e a que atribuía o crescimento das contagens a apelidos (a maior parte é a forma preenchida).
+
+**Testes:** `queueView.test.ts`, `PrintQueue.test.tsx` e `historyView.test.ts`. Este último ganhou um caso por tipo que liga o id do chip ao rótulo: antes, trocar os ids de dois chips passava em todos os testes.
+
+**Mutações:** sem o chip, caem a lista exata e "leaves no job kind without a chip"; com os ids de "Pagamento" e "Garçom" trocados, caem os dois casos novos; com o recorte antigo (`ICON_FONT_PATH`), o `Icon.test.tsx` acusa `room_service`.
+
+**Review (`code-reviewer-typescript`):** código, fonte e testes aprovados. O bloqueio foi só o parágrafo do README, corrigido com o texto que ele mediu.
+
+**Verificação:** typecheck sem erros, lint com o aviso de sempre (`Login.tsx`), 1500 testes passando (eram 1490).
+
+**Não verificado:** o app Electron aberto. O glifo foi conferido no Chromium, com as `font-variation-settings` do `Icon.module.css`, em fundo claro e escuro.
+
 ## Branch
 
-`feat/150-board-waiter-call-printing`, a branch da spec, com um commit por task. Base sugerida: `origin/master`.
+`feat/150-board-waiter-call-printing`, cortada de `origin/master` (`6d1cf93`) em 2026-12-23, com o commit da spec (PR #153, ainda aberto) por baixo.

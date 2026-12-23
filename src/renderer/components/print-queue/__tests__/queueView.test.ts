@@ -153,6 +153,7 @@ describe('buildRows', () => {
       board: { label: 'Mesa', icon: 'table_restaurant' },
       'board-billing': { label: 'Conta da mesa', icon: 'receipt' },
       'board-payment': { label: 'Pagamento', icon: 'payments' },
+      'board-waiter-call': { label: 'Garçom', icon: 'room_service' },
       test: { label: 'Teste', icon: 'receipt_long' },
       'test-receipt': { label: 'Comprovante de teste', icon: 'print' },
       'fiscal-receipt': { label: 'Cupom fiscal', icon: 'request_quote' },
