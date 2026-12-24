@@ -5,7 +5,7 @@
 **Tipo:** feature
 **Processo:** renderer (e a documentação dos eventos do `/board`)
 **Depende de:** 151
-**Status:** executada
+**Status:** shipped
 
 ## Objetivo
 
@@ -155,7 +155,9 @@ Os testes que já existem para os outros três eventos passam **sem edição**: 
 
 **Verificação:** typecheck sem erros, lint com o aviso de sempre (`Login.tsx`), 1516 testes passando (eram 1500 depois da 151).
 
-**Não verificado:** ponta a ponta, com a API da delivery-api#2231, o socket e uma impressora.
+**Ponta a ponta (2026-12-23, Linux):** app de mesa, API da delivery-api#2231, `delivery-socket-api` da `master`, este app compilado e a impressora virtual Cups-PDF. A chamada imprime uma vez, o toque repetido não gera papel, a segunda chamada sai numerada, a conta, a comanda e o comprovante de pagamento continuam saindo, a reimpressão pelo Histórico funciona e a API fora do ar avisa o operador.
+
+**Não verificado:** Windows e impressora térmica real. No Linux com Cups-PDF, o primeiro trabalho depois de abrir o app às vezes fica "Impresso" sem chegar ao CUPS (1 em 10 na medição). Já ocorria antes desta spec: o `onRawPrint.ts` não mudou.
 
 ## Branch
 

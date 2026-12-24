@@ -6,7 +6,7 @@
 **Processo:** renderer (com um valor em `src/shared/`)
 **Depende de:** (nenhuma)
 **Bloqueia:** 152
-**Status:** executada
+**Status:** shipped
 
 ## Objetivo
 
@@ -119,7 +119,7 @@ O `sha256` muda, e isso é esperado. Sem rede para regerar, usar `table_restaura
 
 **Verificação:** typecheck sem erros, lint com o aviso de sempre (`Login.tsx`), 1500 testes passando (eram 1490).
 
-**Não verificado:** o app Electron aberto. O glifo foi conferido no Chromium, com as `font-variation-settings` do `Icon.module.css`, em fundo claro e escuro.
+**Conferência visual:** no Chromium, com as `font-variation-settings` do `Icon.module.css`, em fundo claro e escuro; e no Electron, no tema escuro, durante o teste de ponta a ponta da 152.
 
 ## Branch
 

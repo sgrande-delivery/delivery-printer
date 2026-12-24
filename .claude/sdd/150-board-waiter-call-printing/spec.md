@@ -1,6 +1,6 @@
 # Spec — Imprimir a chamada de garçom da mesa
 
-**Status:** em execução
+**Status:** entregue
 **Criada em:** 2026-12-23
 **Escopo:** renderer (com um valor novo em `src/shared/`) — cross-repo
 **Issue:** [#150](https://github.com/sgrande-delivery/delivery-printer/issues/150)

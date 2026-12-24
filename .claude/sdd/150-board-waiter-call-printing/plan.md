@@ -26,8 +26,8 @@ Nenhum canal IPC novo, nenhum socket novo, nada no main além do valor em `PRINT
 
 | # | Task | Issue | Arquivo | Depende de | Status |
 |---|------|-------|---------|------------|--------|
-| 01 | Tipo de trabalho `board-waiter-call` na fila, com rótulo, chip e ícone | [#151](https://github.com/sgrande-delivery/delivery-printer/issues/151) | [151-board-waiter-call-job-kind.md](./tasks/151-board-waiter-call-job-kind.md) | — | executada |
-| 02 | Escutar `board.waiter_called` e enfileirar o papel | [#152](https://github.com/sgrande-delivery/delivery-printer/issues/152) | [152-listen-board-waiter-called.md](./tasks/152-listen-board-waiter-called.md) | 01 | executada |
+| 01 | Tipo de trabalho `board-waiter-call` na fila, com rótulo, chip e ícone | [#151](https://github.com/sgrande-delivery/delivery-printer/issues/151) | [151-board-waiter-call-job-kind.md](./tasks/151-board-waiter-call-job-kind.md) | — | shipped |
+| 02 | Escutar `board.waiter_called` e enfileirar o papel | [#152](https://github.com/sgrande-delivery/delivery-printer/issues/152) | [152-listen-board-waiter-called.md](./tasks/152-listen-board-waiter-called.md) | 01 | shipped |
 
 Status: `a especificar` → `pendente` → `executada` → `shipped`.
 
