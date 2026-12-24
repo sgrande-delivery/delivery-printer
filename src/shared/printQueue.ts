@@ -68,7 +68,7 @@ export type PrintJobSummary = Omit<PrintJob, 'payload'> & {
 
 // Where the request came from. 'event' is something the operator or the panel
 // asked for (printOrder, printShipment, the board events): it is never held back
-// for having been printed before. 'scan' is the GET /orders/print/list sweep on
+// for having been printed before. 'scan' is the GET /orders/v2/pending-print sweep on
 // every reconnection, which only asks "is anything still missing?".
 export type EnqueueSource = 'event' | 'scan';
 

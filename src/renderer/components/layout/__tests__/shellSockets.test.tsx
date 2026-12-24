@@ -76,7 +76,7 @@ describe('the AppShell owns the sockets (RN-06)', () => {
     }
     shell.printers.printers = [];
     http.get.mockReset().mockImplementation(async (url: string) => {
-      if (url === '/orders/print/list') {
+      if (url === '/orders/v2/pending-print') {
         return { data: [] };
       }
       return { data: [{ content: '<p>x</p>', copies: 1, device_name: 'Cozinha' }] };
@@ -122,7 +122,7 @@ describe('the AppShell owns the sockets (RN-06)', () => {
       fake.handlers.order.printOrder({ uuid: 'u-1', sequence: 42 });
     });
 
-    expect(http.get).toHaveBeenCalledWith('orders/u-1/print-created');
+    expect(http.get).toHaveBeenCalledWith('orders/v2/u-1/print-payload?type=created');
     expect(window.electron.enqueue).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'order-created', source: 'event', orderUuid: 'u-1' })
     );
