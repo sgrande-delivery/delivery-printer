@@ -14,11 +14,20 @@ import type { WindowsPrinter } from 'shared/windowsPrinter';
 import { refreshPrintersAndGeometry } from './usePrinters';
 import { useOrderSocket } from './useOrderSocket';
 
+type PendingPrintOrder = { id: string; sequence: number };
+
 type PrintingLayoutOptions = 'print-created' | 'print-dispatched';
 
 const KIND: Record<PrintingLayoutOptions, PrintJobKind> = {
   'print-created': 'order-created',
   'print-dispatched': 'order-dispatched',
+};
+
+// O `layout` segue sendo a chave interna (dedupe, `KIND`, log). Na API os dois layouts viraram um
+// parâmetro só de `print-payload`, então o mapa existe para traduzir no ponto da chamada.
+const PRINT_TYPE: Record<PrintingLayoutOptions, 'created' | 'shipment'> = {
+  'print-created': 'created',
+  'print-dispatched': 'shipment',
 };
 
 // Os tipos que levam marcação na API são exatamente os que este hook enfileira: lista de
@@ -31,7 +40,7 @@ const QUEUE_REASON = 'não foi possível guardar o comprovante na fila de impres
 // Intervalo da varredura de pendentes enquanto conectado. Maior que a janela de tentativas da busca (~52 s,
 // RECEIPT_RETRY_DELAYS_MS), para a varredura recolher o pedido depois que as tentativas do evento acabaram
 // em vez de se juntar a elas; e curto o bastante para nenhum pedido ficar preso mais de 2 min (spec 126).
-// 60 s dobraria a carga de /orders/print/list por PDV ligado sem diferença que o operador perceba.
+// 60 s dobraria a carga de /orders/v2/pending-print por PDV ligado sem diferença que o operador perceba.
 export const PENDING_SCAN_INTERVAL_MS = 90_000;
 
 // O que o relay do delivery-socket-api publica na sala do restaurante (spec 109, RF-05). O
@@ -111,7 +120,8 @@ export function usePrintingOrder(): void {
       const context = { orderUuid: uuid, sequence, layout };
 
       const fetched = await fetchWithRetry(
-        async () => (await api.get<ReceiptResponse[]>(`orders/${uuid}/${layout}`)).data,
+        async () =>
+          (await api.get<ReceiptResponse[]>(`orders/v2/${uuid}/print-payload?type=${PRINT_TYPE[layout]}`)).data,
         {
           delays: RECEIPT_RETRY_DELAYS_MS,
           signal: abortRef.current.signal,
@@ -318,14 +328,18 @@ export function usePrintingOrder(): void {
       scanningRef.current = true;
 
       try {
-        const response = await api.get<OrderData[]>('/orders/print/list');
+        // A v2 chama de `id` o mesmo valor que a v1 chamava de `uuid`: `orders` não tem coluna
+        // `public_id`, e o `uuid` é o id público do pedido nas duas versões. Só a lista muda de nome
+        // de campo; o resto do hook segue falando `uuid`.
+        const response = await api.get<PendingPrintOrder[]>('/orders/v2/pending-print');
+        const pending = response.data.map(item => ({ uuid: item.id, sequence: item.sequence }));
 
         // Lista vazia não loga: com a varredura a cada 90 s seriam quase mil linhas por dia de nada.
-        if (response.data.length > 0) {
-          log.info('pending orders scan found orders', { trigger, count: response.data.length });
+        if (pending.length > 0) {
+          log.info('pending orders scan found orders', { trigger, count: pending.length });
         }
 
-        await Promise.all(response.data.map(order => print(order, 'print-created', 'scan')));
+        await Promise.all(pending.map(order => print(order, 'print-created', 'scan')));
       } catch (err) {
         log.error('pending orders scan failed', err, { trigger });
       } finally {

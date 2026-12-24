@@ -24,6 +24,8 @@ vi.mock('../useOrderSocket', () => ({
 }));
 
 const order = { uuid: 'u-1', sequence: 42 };
+// A lista da v2 chama de `id` o mesmo valor; o socket segue entregando `uuid`, e por isso são dois.
+const pendingOrder = { id: 'u-1', sequence: 42 };
 const unhandled = vi.fn();
 
 function summary(overrides: Partial<PrintJobSummary> = {}): PrintJobSummary {
@@ -73,7 +75,7 @@ function httpError(status: number): AxiosError {
 }
 
 const receipt = { data: [{ content: '<p>x</p>', copies: 1, device_name: 'Cozinha' }] };
-const RECEIPT_URL = 'orders/u-1/print-created';
+const RECEIPT_URL = 'orders/v2/u-1/print-payload?type=created';
 
 describe('usePrintingOrder', () => {
   beforeEach(() => {
@@ -86,8 +88,8 @@ describe('usePrintingOrder', () => {
     mocks.get.mockImplementation(async (url: string) => {
       mocks.calls.push(url);
 
-      if (url === '/orders/print/list') {
-        return { data: [order] };
+      if (url === '/orders/v2/pending-print') {
+        return { data: [pendingOrder] };
       }
       return { data: [{ content: '<p>x</p>', copies: 1, device_name: 'Cozinha' }] };
     });
@@ -241,8 +243,8 @@ describe('usePrintingOrder', () => {
 
   it('warns when the receipt does not come from the server, and enqueues nothing', async () => {
     mocks.get.mockImplementation(async (url: string) => {
-      if (url === '/orders/print/list') {
-        return { data: [order] };
+      if (url === '/orders/v2/pending-print') {
+        return { data: [pendingOrder] };
       }
       throw new Error('503');
     });
@@ -337,7 +339,7 @@ describe('usePrintingOrder', () => {
       await advance(2_000);
 
       expect(mocks.get).toHaveBeenCalledTimes(2);
-      expect(mocks.get).toHaveBeenLastCalledWith('orders/u-1/print-dispatched');
+      expect(mocks.get).toHaveBeenLastCalledWith('orders/v2/u-1/print-payload?type=shipment');
       expect(window.electron.enqueue).toHaveBeenCalledWith(expect.objectContaining({ kind: 'order-dispatched' }));
     });
 
@@ -394,8 +396,8 @@ describe('usePrintingOrder', () => {
 
     it('the scan finding the order during the retries joins it, and the receipt is enqueued once', async () => {
       mocks.get.mockImplementation(async (url: string) => {
-        if (url === '/orders/print/list') {
-          return { data: [order] };
+        if (url === '/orders/v2/pending-print') {
+          return { data: [pendingOrder] };
         }
         if (receiptCalls() === 1) {
           throw httpError(404);
@@ -429,8 +431,8 @@ describe('usePrintingOrder', () => {
     it('an event joining a scan in progress is enqueued as an event', async () => {
       mocks.state.isConnected = true;
       mocks.get.mockImplementation(async (url: string) => {
-        if (url === '/orders/print/list') {
-          return { data: [order] };
+        if (url === '/orders/v2/pending-print') {
+          return { data: [pendingOrder] };
         }
         if (receiptCalls() === 1) {
           throw httpError(404);
@@ -472,7 +474,7 @@ describe('usePrintingOrder', () => {
   // Spec 126: a varredura só rodava na reconexão, e o pedido cuja busca falhou ficava preso enquanto o socket
   // não caísse.
   describe('the periodic scan of pending orders', () => {
-    const LIST_URL = '/orders/print/list';
+    const LIST_URL = '/orders/v2/pending-print';
     const listCalls = (): number => mocks.get.mock.calls.filter(([url]) => url === LIST_URL).length;
 
     beforeEach(() => {
@@ -553,7 +555,7 @@ describe('usePrintingOrder', () => {
     it('warns once about an order the scan keeps failing to fetch, but an event warns again', async () => {
       mocks.get.mockImplementation(async (url: string) => {
         if (url === LIST_URL) {
-          return { data: [order] };
+          return { data: [pendingOrder] };
         }
         throw httpError(403);
       });
