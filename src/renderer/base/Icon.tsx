@@ -31,6 +31,7 @@ export type IconName =
   | 'remove'
   | 'request_quote'
   | 'restart_alt'
+  | 'room_service'
   | 'schedule'
   | 'search'
   | 'skillet'

@@ -5,7 +5,7 @@
 **Tipo:** feature
 **Processo:** renderer (e a documentação dos eventos do `/board`)
 **Depende de:** 151
-**Status:** pendente
+**Status:** shipped
 
 ## Objetivo
 
@@ -133,6 +133,32 @@ Os testes que já existem para os outros três eventos passam **sem edição**: 
 | A extração mudar o aviso de um documento que já está em produção | Testes atuais sem edição, inclusive os textos |
 | App nas lojas antes da rota da API: um aviso de falha a cada chamada | Ordem de deploy no plan, conferida no `/ship-release` |
 
+## Implementação
+
+**Caminho até a funcionalidade:** o cliente chama o garçom, a `delivery-api` emite `board.waiter_called` na sala da loja, e o papel sai na impressora padrão. O trabalho aparece na Fila e no Histórico como `Garçom`, com o rótulo "o chamado de garçom da mesa 07".
+
+**Arquivos (implementação):**
+
+- `src/renderer/hooks/usePrintingBoard.ts`: o miolo que estava em dobro (buscar, enfileirar, avisar) virou `printDocument`, e os três callbacks só dizem URL, tipo, rótulo e o que vai ao log. O novo `printWaiterCall` busca `board-sessions/{board_movement_id}/waiter-calls/{id}/content`, e o `board.waiter_called` tem o `off` no cleanup.
+- `src/renderer/types/boardPrint.ts`: `BoardWaiterCalledEvent`.
+- `CLAUDE.md` e `.claude/rules/printing.md`: o evento, as linhas novas do hook e a diferença do `id`.
+
+**Testes:**
+
+- `usePrintingBoard.test.ts`: o evento novo (URL com ids distintos, sem `orderUuid`, rótulo com e sem número, falha na busca e na fila, resposta vazia, remontagem, dois eventos são dois papéis). Para os três documentos antigos, a URL da conta e da conta parcial e a mensagem e o contexto de log, que nenhum teste cobria.
+- `print-queue-worker.test.ts`: `items: []` devolve `duplicate`, não grava e não anuncia.
+- O mock do `useMessaging` passou a devolver função nova a cada render, como o provider real. Com a identidade fixa, pôr `handleOpen` nas deps passava.
+
+**Mutações:** caem sem o `off`, com os ids trocados na URL, com motivo único nas duas falhas, com a conta buscando `/content`, com deduplicação pelo `id` da chamada e com `handleOpen` nas deps do `printDocument`.
+
+**Review (`code-reviewer-typescript`):** aprovado. O hook antigo e o novo rodaram lado a lado em 30 combinações de evento, número de mesa e falha: URL, fila, avisos e log idênticos nos três documentos que já existiam. As quatro melhorias que ele apontou foram aplicadas. O `test-writer` foi dispensado por ele: a cobertura do listener já prova o comportamento.
+
+**Verificação:** typecheck sem erros, lint com o aviso de sempre (`Login.tsx`), 1516 testes passando (eram 1500 depois da 151).
+
+**Ponta a ponta (2026-12-23, Linux):** app de mesa, API da delivery-api#2231, `delivery-socket-api` da `master`, este app compilado e a impressora virtual Cups-PDF. A chamada imprime uma vez, o toque repetido não gera papel, a segunda chamada sai numerada, a conta, a comanda e o comprovante de pagamento continuam saindo, a reimpressão pelo Histórico funciona e a API fora do ar avisa o operador.
+
+**Não verificado:** Windows e impressora térmica real. No Linux com Cups-PDF, o primeiro trabalho depois de abrir o app às vezes fica "Impresso" sem chegar ao CUPS (1 em 10 na medição). Já ocorria antes desta spec: o `onRawPrint.ts` não mudou.
+
 ## Branch
 
-`feat/150-board-waiter-call-printing`, a branch da spec, com um commit por task. Base sugerida: `origin/master`.
+`feat/150-board-waiter-call-printing`, cortada de `origin/master` (`6d1cf93`) em 2026-12-23, com o commit da spec (PR #153, ainda aberto) por baixo.

@@ -1,6 +1,6 @@
 # Spec — Imprimir a chamada de garçom da mesa
 
-**Status:** rascunho
+**Status:** entregue
 **Criada em:** 2026-12-23
 **Escopo:** renderer (com um valor novo em `src/shared/`) — cross-repo
 **Issue:** [#150](https://github.com/sgrande-delivery/delivery-printer/issues/150)
@@ -19,7 +19,7 @@ A cada chamada de garçom nova sai um papel na impressora padrão do PDV, com no
 
 - **RF-01** — O renderer escuta `board.waiter_called` no `/board` e busca `GET board-sessions/{board_movement_id}/waiter-calls/{id}/content` na `delivery-api`.
 - **RF-02** — A resposta inteira vai à fila numa chamada, com `kind: 'board-waiter-call'`, `source: 'event'`, sem `orderUuid` e com o `label` `o chamado de garçom da mesa <board_number>`.
-- **RF-03** — A fila conhece o tipo `board-waiter-call`, com rótulo `Garçom` e ícone `room_service` na Fila, no Histórico (linha e chip) e no "Último comprovante" do painel inicial.
+- **RF-03** — A fila conhece o tipo `board-waiter-call`, com rótulo `Garçom` e ícone `room_service` na Fila, no Histórico (linha e chip). O "Último comprovante" do painel inicial mostra só o rótulo, como para os outros tipos.
 - **RF-04** — Falha ao buscar ou ao enfileirar avisa pelo toast **e** pela notificação do sistema, com o número da mesa e com motivos diferentes.
 - **RF-05** — O listener tem `off` no cleanup, e remontar o componente não duplica o papel.
 - **RF-06** — Resposta vazia (`[]`) não imprime e não avisa.

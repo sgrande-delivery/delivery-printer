@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RECEIPT_KINDS } from 'renderer/helpers/receiptKind';
 import { PRINT_JOB_KINDS } from 'shared/printQueue';
 import {
   HISTORY_FILTERS,
@@ -78,6 +79,7 @@ describe('filterJobs', () => {
     job({ id: 'mesa', kind: 'board', label: 'a mesa 7' }),
     job({ id: 'conta', kind: 'board-billing', label: 'a conta da mesa 7' }),
     job({ id: 'pagto', kind: 'board-payment', label: 'o comprovante de pagamento da mesa 10' }),
+    job({ id: 'garcom', kind: 'board-waiter-call', label: 'o chamado de garçom da mesa 11' }),
     job({ id: 'teste', kind: 'test', label: 'a página de teste' }),
     job({ id: 'fiscal', kind: 'fiscal-receipt', label: 'o cupom fiscal do pedido #44' }),
     job({ id: 'falha', status: 'failed', kind: 'board', label: 'a mesa 9' }),
@@ -85,7 +87,7 @@ describe('filterJobs', () => {
   const ids = (filter: Parameters<typeof filterJobs>[1], search = ''): string[] =>
     filterJobs(jobs, filter, search).map(j => j.id);
 
-  it('has a chip per kind: the design ones, then payment, the test ones and the fiscal receipt, before Falhas', () => {
+  it('has a chip per kind: the design ones, then payment, waiter call, the test ones and the fiscal receipt, before Falhas', () => {
     expect(HISTORY_FILTERS.map(f => f.label)).toEqual([
       'Todos',
       'Produção',
@@ -93,6 +95,7 @@ describe('filterJobs', () => {
       'Mesa',
       'Conta da mesa',
       'Pagamento',
+      'Garçom',
       'Teste',
       'Comprovante de teste',
       'Cupom fiscal',
@@ -107,19 +110,25 @@ describe('filterJobs', () => {
     expect(PRINT_JOB_KINDS.filter(kind => !withChip.includes(kind))).toEqual([]);
   });
 
+  // Dois ids trocados mantêm a lista de rótulos igual, e cada chip mostraria os trabalhos do outro.
+  it.each(PRINT_JOB_KINDS)('labels the %s chip as the queue names that kind', kind => {
+    expect(HISTORY_FILTERS.find(filter => filter.id === kind)?.label).toBe(RECEIPT_KINDS[kind].label);
+  });
+
   it('each kind shows only its own', () => {
     expect(ids('order-created')).toEqual(['prod']);
     expect(ids('order-dispatched')).toEqual(['exp']);
     expect(ids('board')).toEqual(['mesa', 'falha']);
     expect(ids('board-billing')).toEqual(['conta']);
     expect(ids('board-payment')).toEqual(['pagto']);
+    expect(ids('board-waiter-call')).toEqual(['garcom']);
     expect(ids('test')).toEqual(['teste']);
     expect(ids('fiscal-receipt')).toEqual(['fiscal']);
   });
 
   it('Falhas shows only the failed, of any kind; Todos shows everything', () => {
     expect(ids('failed')).toEqual(['falha']);
-    expect(ids('all')).toHaveLength(8);
+    expect(ids('all')).toHaveLength(9);
   });
 
   it('searches the label without case, and trims the query', () => {
